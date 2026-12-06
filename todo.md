@@ -19,7 +19,7 @@ Branch: agent/devcontainer-agents-md off dev, merged to dev by PR.
       failures are recorded exactly; `cargo test`/`clippy`/`fmt --check` run
       in `rust/`; no `~/.ssh`, `ssh` not found, `ls ~/outbox` works,
       `git push --dry-run` authenticates with the PAT.
-- [ ] Write the top-level `AGENTS.md` (+ `CLAUDE.md` importing it) and fold in
+- [x] Write the top-level `AGENTS.md` (+ `CLAUDE.md` importing it) and fold in
       `rust/flint-simd/AGENTS.md`, deleting it, so flint has one current set
       of instructions and a Project summary for the catalog.
       Done when: all sections from brief outcome 3; branches as agreed
