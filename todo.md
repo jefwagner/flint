@@ -12,7 +12,7 @@ Branch: agent/devcontainer-agents-md off dev, merged to dev by PR.
       Python headers, uv; openssh/rsync purged; mounts as blog's, each in
       `//mounts-why`; flint-pat placeholder in initializeCommand;
       `cargo test` still passes on the pinned nightly (host).
-- [ ] Check the container from inside and record the results in
+- [x] Check the container from inside and record the results in
       `notes/container-check.md`, so AGENTS.md documents commands that actually work.
       Done when: jef has built it; the C extension builds and pytest passes on
       ≥1 Python/numpy pair (expected: 3.12 + numpy 1.26), and numpy 2.x
