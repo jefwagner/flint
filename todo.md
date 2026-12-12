@@ -1,3 +1,3 @@
 # todo
 
-Last chunk: devcontainer and top-level AGENTS.md, closed 2026-12-06.
+Last chunk: agent-kit migration, closed 2026-12-12.

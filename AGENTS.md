@@ -53,8 +53,9 @@ the numpy 2 C API so it builds on current numpy and Python (failures listed in
   is flint's own, appended verbatim to the rendered `Dockerfile`: it bakes in
   the pinned nightly and uv Pythons 3.11–3.14.
 - `.pi-sessions/` — pi's sessions (gitignored).
-- `notes/` — working notes; `notes/container-check.md` is the last check of
-  the container and the Python/numpy compatibility matrix.
+- `notes/` — working notes; `notes/container-check.md` holds the
+  Python/numpy compatibility matrix (2026-12-06); `notes/agentkit-migration.md`
+  the agent-kit render review and the latest container check.
 - `test.ipynb` — jef's scratch notebook.
 - `CLAUDE.md` — imports this file for Claude Code.
 - `todo.md`, `backlog.md`, `changelog.md` — planning and history.
@@ -62,7 +63,9 @@ the numpy 2 C API so it builds on current numpy and Python (failures listed in
 ## Build and test
 
 Free to run without asking (read-only checks). All checked in the container
-on 2026-12-06 (`notes/container-check.md`) unless marked otherwise.
+on 2026-12-06 (`notes/container-check.md`) and again in the rendered
+container on 2026-12-12 (`notes/agentkit-migration.md`), unless marked
+otherwise.
 
 ### C extension (Python)
 

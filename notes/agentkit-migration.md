@@ -33,6 +33,27 @@ the outbox mount and dirs name `flint`; `GIT_ASKPASS` is
 - uv 0.13.10 → 0.13.13; stable Rust is now the default toolchain (was none);
   `rust/rust-toolchain.toml` still selects the nightly there.
 
-## In-container checks
+## In-container checks (2026-12-12)
 
-(step 6, in the new container)
+The new container, started by `agentkit up`, entered with `agentkit shell
+-- claude`. All as the brief's Outcome 4 expects.
+
+| Check | Result |
+|---|---|
+| `$SHELL`, umask | `/bin/bash`, `0022` |
+| `~/.msmtprc`, `~/host-tools`, `~/.config/lab-bot` | absent |
+| `ssh`, `scp`, `sftp`, `ssh-agent`, `rsync`, `msmtp` | none on `PATH` |
+| `~/.config/jef` | only `flint-pat` (600, read-only bind) |
+| `GIT_SSH_COMMAND`, `GIT_ASKPASS`, `GIT_TERMINAL_PROMPT` | `/bin/false`, `/workspace/.devcontainer/git-askpass.sh`, `0` |
+| `git push` over HTTPS | pushed `agent/agentkit-migration`, no prompt |
+| `~/wiki` | `index.md` reads; writing fails (read-only file system) |
+| instructions, worker skills (Claude and pi), `spend.py` | resolve, read-only; sources `~/.local/share/agent-kit/{instructions,skills/worker}` |
+| `~/outbox` | writable; source `~/.local/state/agentd/outbox/flint/new` |
+| `notify-jef --help`, `spend.py` | run / read |
+| Claude Code, pi | 2.1.337, signed in (volume `flint-claude-config` kept); pi 1.8.0 starts |
+| `rustup show` in `rust/` | `nightly-2026-06-26` active, already installed |
+| `cargo test`, `cargo clippy` | 232 passed; 6 warnings (baseline) |
+| C extension, 3.11.18 / 3.12.16, numpy 1.26.4 | 56 passed, 12 warnings (`np.alltrue`) each |
+| `uv python list --only-installed` | 3.11.18, 3.12.16, 3.13.18, 3.14.10 (uv 0.13.13), no download; also system 3.12.3 |
+
+`uv venv -p 3.12` picks uv's 3.12.16, not the system 3.12.3.
