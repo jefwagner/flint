@@ -2,6 +2,26 @@
 
 ## 2026-12-12
 
+Goal: goal-2026-12-12-numpy2-port.md (unsupervised run, `agent/numpy2-port`)
+
+- Ported the C extension to the numpy 2 C API and **dropped numpy 1.x**.
+  It still uses the legacy user-dtype API. It builds with no compiler
+  warnings and passes all 56 tests, with no pytest warnings, on Python
+  3.11–3.14 (newest numpy 2 for each) and on numpy 2.0.0, the new floor.
+  numpy 1.x had no wheels for 3.13+, so this also unblocks those Pythons.
+- Found and fixed a crash the tests didn't cover: numpy 2 leaves its builtin
+  dtypes' legacy cast tables empty, so every cast from a flint array
+  (`astype`, assigning into a float array) segfaulted. The casts are now
+  written directly, which also ends an old buffer overrun in them.
+- `pyproject.toml` requires `numpy>=2.0` to build and run (no more
+  `oldest-supported-numpy`). The tests use `np.all` instead of the removed
+  `np.alltrue`. Version not bumped.
+- Left for jef on the host: drop `numpy<2` from `docs.yml`, and the stale
+  `build_wheels.yml`. Two older bugs are recorded but not fixed: `byteswap`
+  segfaults, and flints don't pickle. Details in notes/numpy2-port.md.
+
+## 2026-12-12
+
 Brief: brief-2026-12-12-migrate-agentkit.md
 
 - Moved the container to agent-kit: `.devcontainer/` is now rendered from
