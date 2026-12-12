@@ -1,5 +1,23 @@
 # changelog
 
+## 2026-12-12
+
+Brief: brief-2026-12-12-migrate-agentkit.md
+
+- Moved the container to agent-kit: `.devcontainer/` is now rendered from
+  `agentkit.toml` (project profile, pi and Claude, unsupervised, rust extra)
+  on the shared `agent-base` image, with flint's toolchains (the pinned
+  nightly, uv Pythons 3.11–3.14) in `Dockerfile.local`. It was the last
+  hand-written container in the estate; `agentkit audit` can now check it.
+- The kit's instructions and skills now come from the installed kit, not
+  agent-kit's working tree, and the outbox mount names flint. git-askpass.sh
+  moved into the rendered `.devcontainer/`. The container starts with
+  `agentkit up` and is entered with `agentkit shell`.
+- Checked from inside the new container: containment holds, push works over
+  HTTPS, Rust (232 tests, 6 clippy warnings) and the C extension (56 tests on
+  3.11/3.12 with numpy 1.26) are unchanged. Details and the render review in
+  notes/agentkit-migration.md.
+
 ## 2026-12-06
 
 Brief: brief-2026-11-28-top-level-agents-md.md
