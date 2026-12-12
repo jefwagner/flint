@@ -1,5 +1,9 @@
 # Container check, 2026-12-06
 
+> The C-extension matrix below is the numpy 1 baseline. The extension was
+> ported to numpy 2 on 2026-12-12; the current matrix is in
+> `notes/numpy2-port.md`.
+
 First check of the devcontainer (commit e73cf14), built by jef with
 `devcontainer up --workspace-folder .` on the host; checks run from the host
 with `devcontainer exec --workspace-folder . bash -lc '...'`.
