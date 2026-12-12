@@ -13,15 +13,15 @@ flint(0.6)` is true because equality means the intervals overlap ("could be
 equal"), and ordering means they don't.
 
 Two implementations share the repo. The shipping one is a C extension
-(`src/flint/`) that registers a NumPy dtype through numpy's 1.x C API. Its
-intended successor is `rust/flint-simd`, a nightly-Rust crate that stores
-arrays as separate lower- and upper-bound arrays so the arithmetic vectorises
-with `std::simd`.
+(`src/flint/`) that registers a NumPy dtype through numpy 2's C API (the
+legacy user-dtype API, not NEP 42). Its intended successor is
+`rust/flint-simd`, a nightly-Rust crate that stores arrays as separate lower-
+and upper-bound arrays so the arithmetic vectorises with `std::simd`.
 
-**Status:** low priority, long-term, no deadlines. The C extension builds and
-passes its tests on Python 3.11/3.12 with numpy 1.26 only. Next: port it to
-the numpy 2 C API so it builds on current numpy and Python (failures listed in
-`notes/container-check.md`). Eventually the Rust crate replaces it.
+**Status:** low priority, long-term, no deadlines. The C extension is ported
+to numpy 2 (numpy 1.x dropped, 2026-12-12; `notes/numpy2-port.md`) and builds
+and passes its tests on Python 3.11–3.14 with numpy ≥ 2.0. Next, long term:
+the Rust crate `rust/flint-simd` replaces the C extension.
 
 ## System layout
 
@@ -53,9 +53,11 @@ the numpy 2 C API so it builds on current numpy and Python (failures listed in
   is flint's own, appended verbatim to the rendered `Dockerfile`: it bakes in
   the pinned nightly and uv Pythons 3.11–3.14.
 - `.pi-sessions/` — pi's sessions (gitignored).
-- `notes/` — working notes; `notes/container-check.md` holds the
-  Python/numpy compatibility matrix (2026-12-06); `notes/agentkit-migration.md`
-  the agent-kit render review and the latest container check.
+- `notes/` — working notes; `notes/numpy2-port.md` holds the numpy 2 port
+  and the current Python/numpy matrix (2026-12-12);
+  `notes/container-check.md` the first container check and the old numpy 1
+  matrix (2026-12-06); `notes/agentkit-migration.md` the agent-kit render
+  review and the latest container check.
 - `test.ipynb` — jef's scratch notebook.
 - `CLAUDE.md` — imports this file for Claude Code.
 - `todo.md`, `backlog.md`, `changelog.md` — planning and history.
@@ -69,19 +71,22 @@ otherwise.
 
 ### C extension (Python)
 
-**Python 3.11 or 3.12 with numpy < 2 only.** The extension does not compile
-against numpy 2, and numpy 1.x has no wheels for Python 3.13+, so 3.13 and
-3.14 can't be tested until the numpy 2 port. The image has uv Pythons
-3.11–3.14 (from `Dockerfile.local`). The base image also has a system Python
-3.12 (`/usr/bin/python3`): don't build against it; use `uv venv -p`.
+**Python 3.11–3.14 with numpy 2 (≥ 2.0) only.** numpy 1.x is not
+supported: the extension targets the numpy 2.0 C API (`NPY_TARGET_VERSION`),
+and `pyproject.toml` requires `numpy>=2.0` to build and run. Checked on
+2026-12-12 with the newest numpy 2 per Python (2.4.6 for 3.11, 2.5.5 for
+3.12–3.14) and with the floor, 2.0.0 (`notes/numpy2-port.md`). The image
+has uv Pythons 3.11–3.14 (from `Dockerfile.local`). The base image also has a
+system Python 3.12 (`/usr/bin/python3`): don't build against it; use
+`uv venv -p`.
 `/workspace/.venv/bin` is first on `PATH`, so once `.venv` exists its
 `python` is the default even without activating it.
 
 ```sh
-uv venv -p 3.12 .venv && . .venv/bin/activate          # .venv is gitignored
-uv pip install --only-binary numpy "numpy<2" setuptools pytest
+uv venv -p 3.12 .venv && . .venv/bin/activate          # .venv is gitignored; any of 3.11-3.14
+uv pip install --only-binary numpy "numpy>=2" setuptools pytest
 python setup.py build_ext --inplace                      # .so lands in src/flint/, gitignored
-PYTHONPATH=src python -m pytest tests -q                 # 56 passed, 12 warnings (np.alltrue)
+PYTHONPATH=src python -m pytest tests -q                 # 56 passed, 0 warnings
 ```
 
 Built `.so` files carry the Python tag (`cpython-312`), so builds for two
@@ -205,7 +210,7 @@ What this repo adds:
 - **Unsupervised base branch:** `dev`. A run never pushes to `dev` or `main`:
   it pushes its `agent/<slug>` branch and jef opens and merges the PR. The
   end-of-run checks are `cargo test` in `rust/` and the pytest recipe above on
-  Python 3.12 with numpy < 2.
+  Python 3.12 with numpy 2.
 - **Spend.** pi uses the lab-bot's spend-capped OpenRouter key; check it with
   `spend.py` as the unsupervised skills say. Claude Code runs on jef's plan,
   which is usage-capped rather than metered, so it has no `spend.py` meter.
