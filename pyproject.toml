@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 
 [build-system]
-requires = ["setuptools>=59", "oldest-supported-numpy"]
+requires = ["setuptools>=59", "numpy>=2.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -10,7 +10,7 @@ name = "numpy-flint"
 authors = [{name="Jef Wagner", email="jefwagner@gmail.com"}]
 readme = "readme.md"
 requires-python = ">=3.7"
-dependencies = ["numpy>=1.14.5"]
+dependencies = ["numpy>=2.0"]
 description = "Add a rounded floating point interval (flint) dtype to NumPy"
 classifiers = ["License :: OSI Approved :: MIT License"]
 dynamic = ["version"]
