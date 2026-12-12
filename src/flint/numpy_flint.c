@@ -7,6 +7,8 @@
 #include <Python.h>
 
 #define NPY_NO_DEPRECATED_API NPY_1_7_API_VERSION
+// numpy 2 only: build against numpy 2 headers and require numpy >= 2.0 at runtime
+#define NPY_TARGET_VERSION NPY_2_0_API_VERSION
 #include <numpy/arrayobject.h>
 #include <numpy/npy_math.h>
 // #include <numpy/halffloat.h>
@@ -862,7 +864,7 @@ static void npyflint_copyswap(void* dst, void* src, int swap, void* arr) {
     // Get a pointer to the array description for doubles
     PyArray_Descr* descr = PyArray_DescrFromType(NPY_DOUBLE);
     // Call the double copyswap rountine for an flint sized array (3) 
-    descr->f->copyswapn(dst, sizeof(double), src, sizeof(double), 
+    PyDataType_GetArrFuncs(descr)->copyswapn(dst, sizeof(double), src, sizeof(double), 
                         sizeof(flint)/sizeof(double), swap, arr);
     Py_DECREF(descr);
 }
@@ -886,15 +888,15 @@ static void npyflint_copyswapn(void* dst, npy_intp dstride,
     PyArray_Descr* descr = PyArray_DescrFromType(NPY_DOUBLE);
     // If the stride is represents a contiguous array do a single call
     if (dstride == sizeof(flint) && sstride == sizeof(flint)) {
-        descr->f->copyswapn(dst, sizeof(double), src, sizeof(double), 
+        PyDataType_GetArrFuncs(descr)->copyswapn(dst, sizeof(double), src, sizeof(double), 
                             n*sizeof(flint)/sizeof(double), swap, arr);
     } else {
         // Else we make a call for each double in the struct
-        descr->f->copyswapn(&(_dst->a), dstride, &(_src->a), sstride, 
+        PyDataType_GetArrFuncs(descr)->copyswapn(&(_dst->a), dstride, &(_src->a), sstride, 
                             n, swap, arr);
-        descr->f->copyswapn(&(_dst->b), dstride, &(_src->b), sstride, 
+        PyDataType_GetArrFuncs(descr)->copyswapn(&(_dst->b), dstride, &(_src->b), sstride, 
                             n, swap, arr);
-        descr->f->copyswapn(&(_dst->v), dstride, &(_src->v), sstride, 
+        PyDataType_GetArrFuncs(descr)->copyswapn(&(_dst->v), dstride, &(_src->v), sstride, 
                             n, swap, arr);
     }
     Py_DECREF(descr);
@@ -1082,14 +1084,15 @@ static void npycast_##type##_flint(void* from, void* to, npy_intp n, \
 }
 /// @brief A macro to conversions from complex type to flint
 /// @param npy_dtype_num The NumPy dtype number
-#define COMPLEX_TO_FLINT(npy_ctype_num, ctype) \
+/// @param creal The npy_math function returning the real part of a ctype
+#define COMPLEX_TO_FLINT(npy_ctype_num, ctype, creal) \
 static void npycast_##ctype##_flint(void* from, void* to, npy_intp n, \
                                     void* fromarr, void* toarr) { \
     ctype* _from = (ctype*) from; \
     flint* _to = (flint*) to; \
     npy_intp i = 0; \
     for (i=0; i<n; i++) { \
-        _to[i] = double_to_flint(((double) _from[i].real)); \
+        _to[i] = double_to_flint(((double) creal(_from[i]))); \
     } \
 }
 // All integers
@@ -1138,29 +1141,54 @@ static void npycast_npy_cfloat_flint(void* from, void* to, npy_intp n,
     flint* _to = (flint*) to;
     npy_intp i = 0;
     for (i=0; i<n; i++) {
-        _to[i] = float_to_flint(_from[i].real);
+        _to[i] = float_to_flint(npy_crealf(_from[i]));
     }
 }
-COMPLEX_TO_FLINT(NPY_CDOUBLE, npy_cdouble)
-COMPLEX_TO_FLINT(NPY_CLONGDOUBLE, npy_clongdouble)
+COMPLEX_TO_FLINT(NPY_CDOUBLE, npy_cdouble, npy_creal)
+COMPLEX_TO_FLINT(NPY_CLONGDOUBLE, npy_clongdouble, npy_creall)
 // ,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,,
 // ---- dtype to flint casting ----
 // ````````````````````````````````
-// This section use's the v value and then the pre-defined numpy rules to for
-// doubles
+// This section uses the v value and converts it the way numpy converts a
+// double. numpy 2 no longer fills the legacy cast table for its builtin types
+// (PyDataType_GetArrFuncs(double)->cast[...] is NULL), so the conversion is
+// done here directly: a C cast for real types, v != 0 for bool, and the real
+// part with a zero imaginary part for complex types.
 #define FLINT_TO_TYPE(npy_type_num, type) \
 static void npycast_flint_##type(void* src, void* dst, npy_intp n, \
                                  void* srcarr, void* dstarr) { \
-    PyArray_Descr* descr = PyArray_DescrFromType(NPY_DOUBLE); \
     flint* _src = (flint*) src; \
     type* _dst = (type*) dst; \
     npy_intp i = 0; \
     for (i=0; i<n; i++) { \
-        descr->f->cast[npy_type_num](&(_src[i].v), &(_dst[i]), n, NULL, NULL); \
+        _dst[i] = (type) _src[i].v; \
     } \
-    Py_DECREF(descr); \
 }
-FLINT_TO_TYPE(NPY_BOOL, npy_bool)
+/// @brief A macro to define conversions from flint to complex types
+/// @param npy_type_num The NumPy dtype number
+/// @param ctype The c complex type
+/// @param csetreal The npy_math function setting the real part of a ctype
+/// @param csetimag The npy_math function setting the imaginary part of a ctype
+#define FLINT_TO_COMPLEX(npy_type_num, ctype, csetreal, csetimag) \
+static void npycast_flint_##ctype(void* src, void* dst, npy_intp n, \
+                                  void* srcarr, void* dstarr) { \
+    flint* _src = (flint*) src; \
+    ctype* _dst = (ctype*) dst; \
+    npy_intp i = 0; \
+    for (i=0; i<n; i++) { \
+        csetreal(&(_dst[i]), _src[i].v); \
+        csetimag(&(_dst[i]), 0); \
+    } \
+}
+static void npycast_flint_npy_bool(void* src, void* dst, npy_intp n,
+                                   void* srcarr, void* dstarr) {
+    flint* _src = (flint*) src;
+    npy_bool* _dst = (npy_bool*) dst;
+    npy_intp i = 0;
+    for (i=0; i<n; i++) {
+        _dst[i] = (_src[i].v != 0);
+    }
+}
 FLINT_TO_TYPE(NPY_BYTE, npy_byte)
 FLINT_TO_TYPE(NPY_SHORT, npy_short)
 FLINT_TO_TYPE(NPY_INT, npy_int)
@@ -1175,9 +1203,9 @@ FLINT_TO_TYPE(NPY_ULONGLONG, npy_ulonglong)
 FLINT_TO_TYPE(NPY_FLOAT, npy_float)
 FLINT_TO_TYPE(NPY_DOUBLE, npy_double)
 FLINT_TO_TYPE(NPY_LONGDOUBLE, npy_longdouble)
-FLINT_TO_TYPE(NPY_CFLOAT, npy_cfloat)
-FLINT_TO_TYPE(NPY_CDOUBLE, npy_cdouble)
-FLINT_TO_TYPE(NPY_CLONGDOUBLE, npy_clongdouble)
+FLINT_TO_COMPLEX(NPY_CFLOAT, npy_cfloat, npy_csetrealf, npy_csetimagf)
+FLINT_TO_COMPLEX(NPY_CDOUBLE, npy_cdouble, npy_csetreal, npy_csetimag)
+FLINT_TO_COMPLEX(NPY_CLONGDOUBLE, npy_clongdouble, npy_csetreall, npy_csetimagl)
 
 /// @brief Macro to define the internal loop for a universal function
 /// @param name The name of the function in c, Python and now NumPy
@@ -1276,9 +1304,11 @@ typedef struct {uint8_t c; flint f; } align_test;
 /// @brief A NumPy object the holds pointers to required array methods
 /// This gets fill in in the module initialization function below
 static PyArray_ArrFuncs npyflint_arrfuncs; 
-/// @brief A pointer to the Numpy array flint description type
-/// This gets fill in in the module initialization function below
-PyArray_Descr* npyflint_descr;
+/// @brief The prototype of the Numpy array flint description type
+/// This gets fill in in the module initialization function below. numpy 2
+/// copies it on registration; the real descriptor is fetched afterwards with
+/// PyArray_DescrFromType(NPY_FLINT).
+static PyArray_DescrProto npyflint_descr_proto = {PyObject_HEAD_INIT(NULL)};
 
 // ###########################
 // ---- Module definition ----
@@ -1359,26 +1389,33 @@ PyMODINIT_FUNC PyInit_numpy_flint(void) {
     npyflint_arrfuncs.fill = (PyArray_FillFunc*) npyflint_fill; // PyArray_FillFunc *fill;
     npyflint_arrfuncs.fillwithscalar = (PyArray_FillWithScalarFunc*) npyflint_fillwithscalar; // PyArray_FillWithScalarFunc *fillwithscalar;
     // Register the componenet of the descr object for the flint
-    npyflint_descr = PyObject_New(PyArray_Descr, &PyArrayDescr_Type);
-    npyflint_descr->typeobj = &PyFlint_Type; // PyTypeObject *typeobj;
-    npyflint_descr->kind = 'V'; // char kind;
-    npyflint_descr->type = 'r'; // char type;
-    npyflint_descr->byteorder = '='; // char byteorder;
-    npyflint_descr->flags = NPY_NEEDS_PYAPI | NPY_USE_GETITEM | NPY_USE_SETITEM; // char flags;
-    npyflint_descr->type_num = 0; // int type_num;
-    npyflint_descr->elsize = sizeof(flint); // int elsize;
-    npyflint_descr->alignment = offsetof(align_test, f); // int alignment;
-    npyflint_descr->subarray = NULL; // PyArray_ArrayDescr *subarray;
-    npyflint_descr->fields = NULL; // PyObject *fields;
-    npyflint_descr->names = NULL; // PyObject *names;
-    npyflint_descr->f = &npyflint_arrfuncs; // PyArray_ArrFuncs *f;
-    npyflint_descr->metadata = NULL; // PyObject *metadata;
-    npyflint_descr->c_metadata = NULL; // NpyAuxData *c_metadata;
+    Py_SET_TYPE(&npyflint_descr_proto, &PyArrayDescr_Type);
+    npyflint_descr_proto.typeobj = &PyFlint_Type; // PyTypeObject *typeobj;
+    npyflint_descr_proto.kind = 'V'; // char kind;
+    npyflint_descr_proto.type = 'r'; // char type;
+    npyflint_descr_proto.byteorder = '='; // char byteorder;
+    npyflint_descr_proto.flags = NPY_NEEDS_PYAPI | NPY_USE_GETITEM | NPY_USE_SETITEM; // char flags;
+    npyflint_descr_proto.type_num = 0; // int type_num;
+    npyflint_descr_proto.elsize = sizeof(flint); // int elsize;
+    npyflint_descr_proto.alignment = offsetof(align_test, f); // int alignment;
+    npyflint_descr_proto.subarray = NULL; // PyArray_ArrayDescr *subarray;
+    npyflint_descr_proto.fields = NULL; // PyObject *fields;
+    npyflint_descr_proto.names = NULL; // PyObject *names;
+    npyflint_descr_proto.f = &npyflint_arrfuncs; // PyArray_ArrFuncs *f;
+    npyflint_descr_proto.metadata = NULL; // PyObject *metadata;
+    npyflint_descr_proto.c_metadata = NULL; // NpyAuxData *c_metadata;
 
-    NPY_FLINT = PyArray_RegisterDataType(npyflint_descr);
+    NPY_FLINT = PyArray_RegisterDataType(&npyflint_descr_proto);
     if (NPY_FLINT < 0) {
         PyErr_Print();
         PyErr_SetString(PyExc_SystemError, "Could not register flint type with numpy.");
+        return NULL;
+    }
+    // numpy 2 registers a copy of the prototype: fetch the real descriptor
+    npyflint_descr = PyArray_DescrFromType(NPY_FLINT);
+    if (npyflint_descr == NULL) {
+        PyErr_Print();
+        PyErr_SetString(PyExc_SystemError, "Could not get the flint descriptor from numpy.");
         return NULL;
     }
 
