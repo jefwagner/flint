@@ -44,8 +44,15 @@ the numpy 2 C API so it builds on current numpy and Python (failures listed in
 - `.github/workflows/` — `docs.yml` (build docs, deploy to GitHub Pages on
   push to `main`) and `build_wheels.yml` (cibuildwheel, manual dispatch,
   outdated). **Changed by jef on the host only** (see Credentials).
-- `.devcontainer/` — the agent container, with pi and Claude Code (see
-  Containment); `git-askpass.sh` supplies the repo PAT inside it.
+- `agentkit.toml` — the container's specification; agent-kit renders
+  `.devcontainer/` from it (see Containment).
+- `.devcontainer/` — the agent container, with pi and Claude Code. Generated
+  by `agentkit render`: **never edit it by hand**, except `Dockerfile.local`.
+  Rendered: `Dockerfile` (`FROM agent-base:<tag>`), `devcontainer.json`, and
+  `git-askpass.sh`, which supplies the repo PAT inside it. `Dockerfile.local`
+  is flint's own, appended verbatim to the rendered `Dockerfile`: it bakes in
+  the pinned nightly and uv Pythons 3.11–3.14.
+- `.pi-sessions/` — pi's sessions (gitignored).
 - `notes/` — working notes; `notes/container-check.md` is the last check of
   the container and the Python/numpy compatibility matrix.
 - `test.ipynb` — jef's scratch notebook.
@@ -62,7 +69,10 @@ on 2026-12-06 (`notes/container-check.md`) unless marked otherwise.
 **Python 3.11 or 3.12 with numpy < 2 only.** The extension does not compile
 against numpy 2, and numpy 1.x has no wheels for Python 3.13+, so 3.13 and
 3.14 can't be tested until the numpy 2 port. The image has uv Pythons
-3.11–3.14; there is no system Python.
+3.11–3.14 (from `Dockerfile.local`). The base image also has a system Python
+3.12 (`/usr/bin/python3`): don't build against it; use `uv venv -p`.
+`/workspace/.venv/bin` is first on `PATH`, so once `.venv` exists its
+`python` is the default even without activating it.
 
 ```sh
 uv venv -p 3.12 .venv && . .venv/bin/activate          # .venv is gitignored
@@ -80,7 +90,8 @@ Everything under `rust/` uses the pinned nightly through
 `rust-toolchain.toml`; no `+nightly` is needed. The crate uses
 `#![feature(portable_simd)]` and `#![feature(macro_metavar_expr)]` and **will
 not compile on stable**. A toolchain bump changes `rust-toolchain.toml` and
-`ARG RUST_NIGHTLY` in `.devcontainer/Dockerfile` together.
+`ARG RUST_NIGHTLY` in `.devcontainer/Dockerfile.local` together; jef then
+re-renders and rebuilds on the host.
 
 ```sh
 cargo test                 # 232 passed
@@ -204,9 +215,12 @@ ideas, triaged in planning), `changelog.md` (dated history, written by
 
 ## Containment
 
-**Work inside the devcontainer** (`devcontainer up --workspace-folder .`,
-then `devcontainer exec --workspace-folder . pi`, or `… claude`; the first
-Claude session asks jef to sign in once). The properties below are enforced
+**Work inside the devcontainer.** The container is generated from
+`agentkit.toml` by agent-kit and is never hand-edited. jef starts it on the
+host with `agentkit up ~/projects/flint` and enters it with `agentkit shell
+~/projects/flint -- claude` (or `-- pi`); the first Claude session asks jef
+to sign in once. The rendered `initializeCommand` refuses a plain
+`devcontainer up`. The properties below are enforced
 by the container, not promised by this file: a session on the host has the
 personal SSH key and defeats all of it. If a session is running outside the
 container, say so before doing anything else.
@@ -226,7 +240,9 @@ container, say so before doing anything else.
   it from the container.
 - **No `~/.aws`, `~/.azure`, `~/.config/lab-bot`, or host tool directory.**
 - **`~/wiki/` is read-only.** The instructions, skills and
-  `~/tools/spend.py` are read-only too.
+  `~/tools/spend.py` are read-only too; the instructions and skills are
+  mounted from the installed kit (`~/.local/share/agent-kit` on the host),
+  not agent-kit's working tree.
 - **No mail credentials.** The one writable path outside the workspace is
   `~/outbox`, where `notify-jef` drops a message for agentd on the host to
   check and send. The container can't choose the recipient.
@@ -243,7 +259,8 @@ changes only through PRs jef merges.
 Agent sessions push as `jefwagner` with a fine-grained PAT scoped to
 `jefwagner/flint` only (Contents read/write; see the `pat-setup` skill). It
 lives at `~/.config/jef/flint-pat` (mode 600, outside the repo) and is mounted
-at the same path. `git-askpass.sh` reads it at call time; `devcontainer.json`
+at the same path. The rendered `.devcontainer/git-askpass.sh` reads it at
+call time; `devcontainer.json`
 sets `GIT_ASKPASS`, `GIT_TERMINAL_PROMPT=0` and `GIT_SSH_COMMAND=/bin/false`.
 The remote is HTTPS.
 
