@@ -16,10 +16,12 @@ Goal: goal-2026-12-14-casts-byteswap-pickle.md (unsupervised run,
   of `flint`, and gained a `__reduce_ex__`.
 - Deleted the unused 2023-pinned `requirements.txt`.
 - Suite: 56 → 222 tests, all passing with no compiler or pytest warnings on
-  Python 3.11–3.14 (newest numpy 2) and numpy 2.0.0. Version not bumped.
+  Python 3.11–3.14 (newest numpy 2) and numpy 2.0.0.
   Two older bugs found on the way (equal flints hash differently; small
   reference leaks in `__getstate__`/`__reduce__`) are on the backlog.
   Details in notes/casts-byteswap-pickle.md.
+- Version 0.3.4 → 0.4.0 (jef's decision, after the run) for the numpy 2
+  port, which drops numpy 1.x, and this run's fixes.
 
 ## 2026-12-12
 
