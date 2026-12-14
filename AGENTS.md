@@ -20,18 +20,21 @@ and upper-bound arrays so the arithmetic vectorises with `std::simd`.
 
 **Status:** low priority, long-term, no deadlines. The C extension is ported
 to numpy 2 (numpy 1.x dropped, 2026-12-12; `notes/numpy2-port.md`) and builds
-and passes its tests on Python 3.11–3.14 with numpy ≥ 2.0. Next, long term:
-the Rust crate `rust/flint-simd` replaces the C extension.
+and passes its tests on Python 3.11–3.14 with numpy ≥ 2.0. Since 2026-12-14
+flint arrays byteswap and flints pickle, and the flint → builtin casts are
+tested (`notes/casts-byteswap-pickle.md`). Next, long term: the Rust crate
+`rust/flint-simd` replaces the C extension.
 
 ## System layout
 
 - `src/flint/` — the Python package `flint`: `numpy_flint.c` (the extension
   module and NumPy dtype), `numpy_flint.h`, `flint.h` (the interval arithmetic
   in C, header-only), `__init__.py` (version, `get_include()`).
-- `tests/test_flint.py` — pytest suite for the extension.
+- `tests/` — pytest suite for the extension: `test_flint.py` (the original
+  56), `test_casts.py` (flint → builtin casts), `test_byteswap.py`,
+  `test_pickle.py`.
 - `setup.py`, `pyproject.toml` — setuptools build of the extension;
-  `pyproject.toml` also holds the cibuildwheel config. `MANIFEST.in`,
-  `requirements.txt` (2023 pins, stale; see `backlog.md`).
+  `pyproject.toml` also holds the cibuildwheel config. `MANIFEST.in`.
 - `docs/` — Sphinx sources (furo theme, hawkmoth for the C API pages);
   `conf.py` imports `flint` from `../src`, so the extension must be built in
   place first.
@@ -54,10 +57,12 @@ the Rust crate `rust/flint-simd` replaces the C extension.
   the pinned nightly and uv Pythons 3.11–3.14.
 - `.pi-sessions/` — pi's sessions (gitignored).
 - `notes/` — working notes; `notes/numpy2-port.md` holds the numpy 2 port
-  and the current Python/numpy matrix (2026-12-12);
+  and its Python/numpy matrix (2026-12-12);
   `notes/container-check.md` the first container check and the old numpy 1
   matrix (2026-12-06); `notes/agentkit-migration.md` the agent-kit render
-  review and the latest container check.
+  review and the latest container check; `notes/casts-byteswap-pickle.md`
+  the cast tests, the byteswap and pickle fixes, and the latest
+  Python/numpy matrix (2026-12-14).
 - `test.ipynb` — jef's scratch notebook.
 - `CLAUDE.md` — imports this file for Claude Code.
 - `todo.md`, `backlog.md`, `changelog.md` — planning and history.
@@ -75,7 +80,8 @@ otherwise.
 supported: the extension targets the numpy 2.0 C API (`NPY_TARGET_VERSION`),
 and `pyproject.toml` requires `numpy>=2.0` to build and run. Checked on
 2026-12-12 with the newest numpy 2 per Python (2.4.6 for 3.11, 2.5.5 for
-3.12–3.14) and with the floor, 2.0.0 (`notes/numpy2-port.md`). The image
+3.12–3.14) and with the floor, 2.0.0 (`notes/numpy2-port.md`); again on
+2026-12-14, same versions, 222 tests (`notes/casts-byteswap-pickle.md`). The image
 has uv Pythons 3.11–3.14 (from `Dockerfile.local`). The base image also has a
 system Python 3.12 (`/usr/bin/python3`): don't build against it; use
 `uv venv -p`.
@@ -86,7 +92,7 @@ system Python 3.12 (`/usr/bin/python3`): don't build against it; use
 uv venv -p 3.12 .venv && . .venv/bin/activate          # .venv is gitignored; any of 3.11-3.14
 uv pip install --only-binary numpy "numpy>=2" setuptools pytest
 python setup.py build_ext --inplace                      # .so lands in src/flint/, gitignored
-PYTHONPATH=src python -m pytest tests -q                 # 56 passed, 0 warnings
+PYTHONPATH=src python -m pytest tests -q                 # 222 passed, 0 warnings
 ```
 
 Built `.so` files carry the Python tag (`cpython-312`), so builds for two

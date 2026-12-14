@@ -2,15 +2,22 @@
 
 - Drop `numpy<2` from `.github/workflows/docs.yml` (host-only change): the C
   extension is ported to numpy 2 (`notes/numpy2-port.md`).
-- Refresh or remove the 2023-pinned `requirements.txt`.
 - Update `.github/workflows/build_wheels.yml` (host-only): runners
   ubuntu-20.04/windows-2019/macos-11 are retired, `upload-artifact@v3` is
   deprecated, cibuildwheel 2.12.1 is old.
-- Add tests for flint → builtin casts (`astype` to each numpy type,
-  assigning a flint array into a float array). None exist: the numpy 2 port
-  found them segfaulting only by probing (`notes/numpy2-port.md`).
-- Fix `byteswap()` on a flint array: it segfaults (numpy 1.26 and 2, before
-  and after the port).
-- Make flints picklable: `pickle.dumps(flint(1.5))` fails with "attribute
-  lookup flint on builtins failed", so flint arrays don't pickle either.
+- Add a flint → float16 cast: none is registered (the `NPY_HALF` lines are
+  commented out in `numpy_flint.c`), so `astype(np.float16)` raises
+  `TypeError`; `test_astype_float16_has_no_cast` pins that today
+  (`notes/casts-byteswap-pickle.md`).
+- Decide what flint → integer casts should do out of range: today `(type) v`,
+  undefined behaviour in C (on x86-64/gcc it matches numpy's own float64
+  casts). The tests check only in-range values.
+- Fix `__hash__`: `pyflint_hash` hashes the bytes of the pointer `&f`, not the
+  flint, so `hash(flint(1.5)) == hash(flint(1.5))` is `False`.
+- Fix the reference leaks in `__getstate__` and `__reduce__`
+  (`Py_BuildValue("O...", PyFloat_FromDouble(...))`, ~70 B per call), and
+  make `__reduce__` a recipe that rebuilds a flint (it returns
+  `(flint, (a, b, v))`, but the constructor takes one argument; pickle uses
+  `__reduce_ex__` instead). Changing `__reduce__`'s shape means changing
+  `TestState.test_reduce`.
 - Long term: replace the C extension with the Rust crate `rust/flint-simd`.

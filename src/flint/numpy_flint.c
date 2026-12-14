@@ -293,6 +293,18 @@ static PyObject* pyflint_reduce(PyObject* self, PyObject* NPY_UNUSED(args)) {
                          PyFloat_FromDouble(((PyFlint*) self)->obval.v));
 }
 
+/// @brief The __reduce_ex__ method used by pickle and copy
+///        Rebuilds the flint with the one-argument constructor from the
+///        tracked value, then restores all three members with __setstate__.
+///        (__reduce__ above returns (type, (a, b, v)), which would call the
+///        constructor with three arguments, so pickle can't use it.)
+/// @param args The pickle protocol (unused: the result suits all protocols)
+/// @return a Tuple (type, (v,), (a, b, v))
+static PyObject* pyflint_reduce_ex(PyObject* self, PyObject* NPY_UNUSED(args)) {
+    flint* f = &(((PyFlint*) self)->obval);
+    return Py_BuildValue("O(d)(ddd)", Py_TYPE(self), f->v, f->a, f->b, f->v);
+}
+
 /// @brief The __getstate__ method builds the data member as PyObjects
 /// @param args A getstate flag
 /// @return A Tuble of the object members as PyObjects
@@ -628,6 +640,8 @@ PyMethodDef pyflint_methods[] = {
     // Pickle support functions
     {"__reduce__", pyflint_reduce, METH_NOARGS,
     "Return state information for pickling"},
+    {"__reduce_ex__", pyflint_reduce_ex, METH_O,
+    "Return state information for pickling"},
     {"__getstate__", pyflint_getstate, METH_VARARGS,
     "Return state information for pickling"},
     {"__setstate__", pyflint_setstate, METH_VARARGS,
@@ -789,7 +803,7 @@ PyGetSetDef pyflint_getset[] = {
 /// @brief The Custom type structure for the new Flint object
 static PyTypeObject PyFlint_Type = {
     PyVarObject_HEAD_INIT(NULL, 0) // PyObject_VAR_HEAD
-    .tp_name = "flint", // const char *tp_name; /* For printing, in format "<module>.<name>" */
+    .tp_name = "flint.flint", // const char *tp_name; /* For printing, in format "<module>.<name>" */
     .tp_basicsize = sizeof(PyFlint), //Py_ssize_t tp_basicsize, tp_itemsize; /* For allocation */
     .tp_repr = pyflint_repr, // reprfunc tp_repr;
     .tp_as_number = &pyflint_as_number, // PyNumberMethods *tp_as_number;
@@ -886,18 +900,20 @@ static void npyflint_copyswapn(void* dst, npy_intp dstride,
     flint* _src = (flint*) src;
     // Grab a copy of the 
     PyArray_Descr* descr = PyArray_DescrFromType(NPY_DOUBLE);
+    // A NULL src means swap dst in place (numpy's byteswap passes src=NULL,
+    // sstride=-1): pass NULL on for every double, never &(_src->b) etc.
     // If the stride is represents a contiguous array do a single call
-    if (dstride == sizeof(flint) && sstride == sizeof(flint)) {
-        PyDataType_GetArrFuncs(descr)->copyswapn(dst, sizeof(double), src, sizeof(double), 
+    if (dstride == sizeof(flint) && (src == NULL || sstride == sizeof(flint))) {
+        PyDataType_GetArrFuncs(descr)->copyswapn(dst, sizeof(double), src, sizeof(double),
                             n*sizeof(flint)/sizeof(double), swap, arr);
     } else {
         // Else we make a call for each double in the struct
-        PyDataType_GetArrFuncs(descr)->copyswapn(&(_dst->a), dstride, &(_src->a), sstride, 
-                            n, swap, arr);
-        PyDataType_GetArrFuncs(descr)->copyswapn(&(_dst->b), dstride, &(_src->b), sstride, 
-                            n, swap, arr);
-        PyDataType_GetArrFuncs(descr)->copyswapn(&(_dst->v), dstride, &(_src->v), sstride, 
-                            n, swap, arr);
+        PyDataType_GetArrFuncs(descr)->copyswapn(&(_dst->a), dstride,
+                            src ? &(_src->a) : NULL, sstride, n, swap, arr);
+        PyDataType_GetArrFuncs(descr)->copyswapn(&(_dst->b), dstride,
+                            src ? &(_src->b) : NULL, sstride, n, swap, arr);
+        PyDataType_GetArrFuncs(descr)->copyswapn(&(_dst->v), dstride,
+                            src ? &(_src->v) : NULL, sstride, n, swap, arr);
     }
     Py_DECREF(descr);
 }
