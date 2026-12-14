@@ -1,5 +1,26 @@
 # changelog
 
+## 2026-12-14
+
+Goal: goal-2026-12-14-casts-byteswap-pickle.md (unsupervised run,
+`agent/2026-12-14-casts-byteswap-pickle`)
+
+- Added tests for casting flint arrays to numpy's builtin numeric types
+  (`astype`, assignment into float arrays), which the numpy 2 port had found
+  crashing with no test to catch it. All pass. There is no float16 cast; a
+  test pins the `TypeError`, and adding one is on the backlog.
+- Fixed `byteswap()` on flint arrays, which segfaulted: the swap function
+  mishandled numpy's "swap in place" call and read from address 8.
+- Made flints and flint arrays picklable (protocols 2–5, bit-identical,
+  including ±0, ±inf and NaN). The type is now named `flint.flint` instead
+  of `flint`, and gained a `__reduce_ex__`.
+- Deleted the unused 2023-pinned `requirements.txt`.
+- Suite: 56 → 222 tests, all passing with no compiler or pytest warnings on
+  Python 3.11–3.14 (newest numpy 2) and numpy 2.0.0. Version not bumped.
+  Two older bugs found on the way (equal flints hash differently; small
+  reference leaks in `__getstate__`/`__reduce__`) are on the backlog.
+  Details in notes/casts-byteswap-pickle.md.
+
 ## 2026-12-12
 
 Goal: goal-2026-12-12-numpy2-port.md (unsupervised run, `agent/numpy2-port`)
