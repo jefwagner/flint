@@ -64,15 +64,6 @@ def raw(arr):
     return np.ascontiguousarray(arr).tobytes()
 
 
-PICKLE_BROKEN = pytest.mark.xfail(
-    strict=True,
-    reason="flint's tp_name has no module path, so pickle looks the type up "
-           "in builtins; and __reduce__ rebuilds with flint(a, b, v), which "
-           "the one-argument constructor rejects",
-)
-
-
-@PICKLE_BROKEN
 @pytest.mark.parametrize("protocol", PROTOCOLS)
 @pytest.mark.parametrize("index", range(len(SCALARS)))
 def test_scalar_round_trip(protocol, index):
@@ -82,7 +73,6 @@ def test_scalar_round_trip(protocol, index):
     assert flint_bits(y) == flint_bits(x)
 
 
-@PICKLE_BROKEN
 @pytest.mark.parametrize("protocol", PROTOCOLS)
 def test_scalar_in_container_round_trip(protocol):
     data = {"xs": SCALARS, "t": (SCALARS[0], SCALARS[-1])}
@@ -91,7 +81,6 @@ def test_scalar_in_container_round_trip(protocol):
     assert flint_bits(out["t"][1]) == flint_bits(SCALARS[-1])
 
 
-@PICKLE_BROKEN
 @pytest.mark.parametrize("protocol", PROTOCOLS)
 @pytest.mark.parametrize("make_view", [
     pytest.param(lambda a: a, id="1d"),
