@@ -4,7 +4,8 @@
 `agent/2026-12-14-casts-byteswap-pickle`, from `dev` at `59df136`. It is
 pushed and not merged. Goal: `notes/goal-2026-12-14-casts-byteswap-pickle.md`.
 Agent: Claude Code (Opus 5.5) on jef's plan. There was no spend tracking, as
-the goal says. 10 commits, including this summary.
+the goal says. 10 commits: 9 through this summary, plus one correcting
+this count.
 
 **The version in `src/flint/__init__.py` (0.3.4) was not bumped.** Releases
 are jef's.
