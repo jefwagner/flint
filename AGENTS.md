@@ -30,8 +30,7 @@ the Rust crate `rust/flint-simd` replaces the C extension.
   in C, header-only), `__init__.py` (version, `get_include()`).
 - `tests/test_flint.py` — pytest suite for the extension.
 - `setup.py`, `pyproject.toml` — setuptools build of the extension;
-  `pyproject.toml` also holds the cibuildwheel config. `MANIFEST.in`,
-  `requirements.txt` (2023 pins, stale; see `backlog.md`).
+  `pyproject.toml` also holds the cibuildwheel config. `MANIFEST.in`.
 - `docs/` — Sphinx sources (furo theme, hawkmoth for the C API pages);
   `conf.py` imports `flint` from `../src`, so the extension must be built in
   place first.
