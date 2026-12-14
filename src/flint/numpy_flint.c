@@ -886,18 +886,20 @@ static void npyflint_copyswapn(void* dst, npy_intp dstride,
     flint* _src = (flint*) src;
     // Grab a copy of the 
     PyArray_Descr* descr = PyArray_DescrFromType(NPY_DOUBLE);
+    // A NULL src means swap dst in place (numpy's byteswap passes src=NULL,
+    // sstride=-1): pass NULL on for every double, never &(_src->b) etc.
     // If the stride is represents a contiguous array do a single call
-    if (dstride == sizeof(flint) && sstride == sizeof(flint)) {
-        PyDataType_GetArrFuncs(descr)->copyswapn(dst, sizeof(double), src, sizeof(double), 
+    if (dstride == sizeof(flint) && (src == NULL || sstride == sizeof(flint))) {
+        PyDataType_GetArrFuncs(descr)->copyswapn(dst, sizeof(double), src, sizeof(double),
                             n*sizeof(flint)/sizeof(double), swap, arr);
     } else {
         // Else we make a call for each double in the struct
-        PyDataType_GetArrFuncs(descr)->copyswapn(&(_dst->a), dstride, &(_src->a), sstride, 
-                            n, swap, arr);
-        PyDataType_GetArrFuncs(descr)->copyswapn(&(_dst->b), dstride, &(_src->b), sstride, 
-                            n, swap, arr);
-        PyDataType_GetArrFuncs(descr)->copyswapn(&(_dst->v), dstride, &(_src->v), sstride, 
-                            n, swap, arr);
+        PyDataType_GetArrFuncs(descr)->copyswapn(&(_dst->a), dstride,
+                            src ? &(_src->a) : NULL, sstride, n, swap, arr);
+        PyDataType_GetArrFuncs(descr)->copyswapn(&(_dst->b), dstride,
+                            src ? &(_src->b) : NULL, sstride, n, swap, arr);
+        PyDataType_GetArrFuncs(descr)->copyswapn(&(_dst->v), dstride,
+                            src ? &(_src->v) : NULL, sstride, n, swap, arr);
     }
     Py_DECREF(descr);
 }

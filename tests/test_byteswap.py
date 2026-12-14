@@ -3,17 +3,12 @@
 """Tests for byteswap on flint arrays.
 
 A flint is three doubles (a, b, v); byteswap reverses the bytes of each
-double. Each check runs in a fresh interpreter, so a crash fails the test
-instead of taking down the session.
+double. It used to segfault (npyflint_copyswapn mishandled the in-place
+swap, src=NULL).
 """
-import os
-import subprocess
-import sys
-
 import numpy as np
 import pytest
 
-import flint as flint_pkg
 from flint import flint
 
 
@@ -51,7 +46,7 @@ def raw(arr):
     return np.ascontiguousarray(arr).tobytes()
 
 
-# ---- checks, each run in its own interpreter by the tests below ----
+# ---- checks ----
 
 def check_contiguous():
     a = sample_array()
@@ -115,37 +110,12 @@ def check_single_element():
     assert raw(one.byteswap().byteswap()) == raw(one)
 
 
-def run_isolated(check_name):
-    """Run `check_name` from this module in a fresh interpreter."""
-    env = dict(os.environ)
-    src = os.path.dirname(os.path.dirname(flint_pkg.__file__))
-    tests = os.path.dirname(os.path.abspath(__file__))
-    env["PYTHONPATH"] = os.pathsep.join(
-        [src, tests] + [p for p in [env.get("PYTHONPATH")] if p])
-    proc = subprocess.run(
-        [sys.executable, "-c",
-         f"import test_byteswap as t; t.{check_name}(); print('ok')"],
-        capture_output=True, text=True, env=env, timeout=120,
-    )
-    assert proc.returncode == 0, (
-        f"{check_name} exited with {proc.returncode}\n{proc.stderr}")
-    assert proc.stdout.strip() == "ok"
-
-
-BYTESWAP_CRASH = pytest.mark.xfail(
-    strict=True,
-    reason="byteswap segfaults: npyflint_copyswapn passes &src->b to the "
-           "double copyswapn when src is NULL (in-place swap)",
-)
-
-
-@BYTESWAP_CRASH
 @pytest.mark.parametrize("check", [
-    "check_contiguous",
-    "check_strided",
-    "check_inplace_contiguous",
-    "check_inplace_strided",
-    "check_single_element",
+    check_contiguous,
+    check_strided,
+    check_inplace_contiguous,
+    check_inplace_strided,
+    check_single_element,
 ])
 def test_byteswap(check):
-    run_isolated(check)
+    check()
