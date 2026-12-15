@@ -1,23 +1,29 @@
 # backlog
 
-- Add a flint → float16 cast: none is registered (the `NPY_HALF` lines are
-  commented out in `numpy_flint.c`), so `astype(np.float16)` raises
-  `TypeError`; `test_astype_float16_has_no_cast` pins that today
-  (`notes/casts-byteswap-pickle.md`).
-- Decide what flint → integer casts should do out of range: today `(type) v`,
-  undefined behaviour in C (on x86-64/gcc it matches numpy's own float64
-  casts). The tests check only in-range values.
-- Fix `__hash__`: `pyflint_hash` hashes the bytes of the pointer `&f`, not the
-  flint, so `hash(flint(1.5)) == hash(flint(1.5))` is `False`.
-- Fix the reference leaks in `__getstate__` and `__reduce__`
-  (`Py_BuildValue("O...", PyFloat_FromDouble(...))`, ~70 B per call), and
-  make `__reduce__` a recipe that rebuilds a flint (it returns
-  `(flint, (a, b, v))`, but the constructor takes one argument; pickle uses
-  `__reduce_ex__` instead). Changing `__reduce__`'s shape means changing
-  `TestState.test_reduce`.
 - Support Python 3.15 (monthly maintenance, `notes/maintenance.md` §3): it
   is out, and numpy 2.5.5 has cp315 wheels. Needs the test matrix on 3.15,
   its classifier, `cp315-*` in cibuildwheel's `build`, 3.15 in
   `Dockerfile.local` (jef, host), and perhaps cibuildwheel 4.x (4.4 builds
   cp315; whether 3.4.1 does is unchecked). Moving to 4.x is jef's call.
 - `rust/` moves to jef-flint (planned in control).
+- float64 → flint and float32 → flint casts warn "overflow encountered in
+  cast" at the type's maximum (`nextafter(max, inf)` sets the overflow
+  flag); `flint(1.797e308)` and float16 → flint don't
+  (`notes/bug-fixes.md`, found 2026-12-15).
+- The module comment at `tests/test_casts.py:29` still says float16 has no
+  cast from flint (the 2026-12-15 goal allowed no other edit there).
+- flint → float32 is still a C cast `(float) v`; out of float's range that
+  is undefined in plain C, though defined (±inf) under IEEE/Annex F, which
+  gcc, clang and MSVC follow. Delegate to numpy like the integers if it
+  ever matters.
+
+## Closed
+
+- 2026-12-15, `agent/2026-12-15-bug-fixes` (`notes/bug-fixes.md`):
+  - `__hash__` hashed a pointer: now Python's float hash of `v`
+    (`fe93ef9`).
+  - `__getstate__`/`__reduce__` leaked three floats per call, and
+    `__reduce__` wasn't a working recipe: fixed (`0cc9370`).
+  - No flint ↔ float16 cast: both added (`6e99e9d`).
+  - Out-of-range flint → integer casts were C undefined behaviour: now
+    numpy's own float64 cast (`d626537`).

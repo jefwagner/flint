@@ -9,6 +9,12 @@ point numbers: equality comparisons. For this package, the equality operator for
 is implemented such that any overlap of the interval will be treated as equal, and
 should be though of as 'could be equal'.
 
+Hashing does not follow overlap equality. A flint hashes its tracked value with Python's
+float hash, so ``hash(f) == hash(float(f.v))``, and a flint whose tracked value is NaN
+hashes by identity, like a NaN float. Two flints that overlap but have different tracked
+values are equal yet may hash differently, so a ``dict`` or ``set`` keys flints by their
+tracked value, not by overlap.
+
 .. toctree::
     :maxdepth: 1
 
