@@ -1,10 +1,13 @@
 # backlog
 
 - Drop `numpy<2` from `.github/workflows/docs.yml` (host-only change): the C
-  extension is ported to numpy 2 (`notes/numpy2-port.md`).
+  extension is ported to numpy 2 (`notes/numpy2-port.md`). Draft ready to
+  copy over it: `notes/workflows/docs.yml`.
 - Update `.github/workflows/build_wheels.yml` (host-only): runners
   ubuntu-20.04/windows-2019/macos-11 are retired, `upload-artifact@v3` is
-  deprecated, cibuildwheel 2.12.1 is old.
+  deprecated, cibuildwheel 2.12.1 is old. Draft ready to copy over it:
+  `notes/workflows/build_wheels.yml` (cibuildwheel 3.4.1, cp311–cp314,
+  sdist, PyPI trusted publishing on a `v*` tag); steps in `notes/release.md`.
 - Add a flint → float16 cast: none is registered (the `NPY_HALF` lines are
   commented out in `numpy_flint.c`), so `astype(np.float16)` raises
   `TypeError`; `test_astype_float16_has_no_cast` pins that today
@@ -20,4 +23,9 @@
   `(flint, (a, b, v))`, but the constructor takes one argument; pickle uses
   `__reduce_ex__` instead). Changing `__reduce__`'s shape means changing
   `TestState.test_reduce`.
-- Long term: replace the C extension with the Rust crate `rust/flint-simd`.
+- Support Python 3.15 (monthly maintenance, `notes/maintenance.md` §3): it
+  is out, and numpy 2.5.5 has cp315 wheels. Needs the test matrix on 3.15,
+  its classifier, `cp315-*` in cibuildwheel's `build`, 3.15 in
+  `Dockerfile.local` (jef, host), and perhaps cibuildwheel 4.x (4.4 builds
+  cp315; whether 3.4.1 does is unchecked). Moving to 4.x is jef's call.
+- `rust/` moves to jef-flint (planned in control).
