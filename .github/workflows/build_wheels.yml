@@ -1,37 +1,78 @@
 name: Build
 
-on: [workflow_dispatch]
+on:
+  workflow_dispatch:      # build only: wheels and sdist as artifacts
+  push:
+    tags: ["v*"]          # build, then upload to PyPI
+
+permissions:
+  contents: read
 
 jobs:
   build_wheels:
     name: Build wheels on ${{ matrix.os }}
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
-        os: [ubuntu-20.04, windows-2019, macos-11]
+        os: [ubuntu-latest, windows-latest, macos-latest]
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v4
 
       - name: Set up QEMU
+        # aarch64 Linux wheels are built and tested under emulation.
         if: runner.os == 'Linux'
-        uses: docker/setup-qemu-action@v2
+        uses: docker/setup-qemu-action@v3
         with:
-          platforms: all
+          platforms: arm64
 
       - name: Build wheels
-        uses: pypa/cibuildwheel@v2.12.1
+        # The Pythons built (cp311-cp314) are set by `build` in
+        # pyproject.toml's [tool.cibuildwheel], as are the tests.
+        uses: pypa/cibuildwheel@v3.4.1
         env:
+          # numpy 2 ships no i686 Linux wheels, so no i686.
+          CIBW_ARCHS_LINUX: x86_64 aarch64
+          # macos-latest is Apple Silicon; x86_64 is cross-compiled and
+          # tested under Rosetta.
           CIBW_ARCHS_MACOS: x86_64 arm64
-          CIBW_ARCHS_LINUX: auto aarch64
-        # env:
-        #   CIBW_SOME_OPTION: value
-        #    ...
-        # with:
-        #   package-dir: .
-        #   output-dir: wheelhouse
-        #   config-file: "{package}/pyproject.toml"
+          CIBW_ARCHS_WINDOWS: AMD64 x86
 
-      - uses: actions/upload-artifact@v3
+      - uses: actions/upload-artifact@v4
         with:
+          name: wheels-${{ matrix.os }}
           path: ./wheelhouse/*.whl
+
+  build_sdist:
+    name: Build sdist
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build sdist
+        run: pipx run build --sdist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdist
+          path: dist/*.tar.gz
+
+  upload_pypi:
+    name: Upload to PyPI
+    # Only on a release tag; a manual dispatch stops after the builds.
+    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
+    needs: [build_wheels, build_sdist]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/numpy-flint
+    permissions:
+      id-token: write     # trusted publishing; no API token stored
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - uses: pypa/gh-action-pypi-publish@release/v1
