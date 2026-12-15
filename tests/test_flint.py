@@ -3,7 +3,6 @@
 import unittest
 
 import numpy as np
-import pytest
 from flint import flint
 
 class TestInit(unittest.TestCase):
@@ -96,7 +95,6 @@ class TestState:
         assert x.b == 2.0
         assert x.v == 1.5
 
-    @pytest.mark.xfail(strict=True, reason="__reduce__ returns (type, (a, b, v))")
     def test_reduce(self):
         x = flint(1.5)
         x.interval = 1,2

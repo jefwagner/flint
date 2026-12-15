@@ -278,26 +278,21 @@ static Py_hash_t pyflint_hash(PyObject *self) {
     return _Py_HashDouble(self, ((PyFlint*) self)->obval.v);
 }
 
-/// @brief The __reduce__ method reproduces the internal structure of the flint 
-///        struct as object as PyObjects
-/// @return a Tuple with Type and a Tuple of the object members as PyObjects
+/// @brief The __reduce__ method, a recipe that rebuilds the flint:
+///        the one-argument constructor from the tracked value, then
+///        __setstate__ restores all three members bit for bit.
+/// @return a Tuple (type, (v,), (a, b, v))
 static PyObject* pyflint_reduce(PyObject* self, PyObject* NPY_UNUSED(args)) {
-    return Py_BuildValue("O(OOO)", Py_TYPE(self),
-                         PyFloat_FromDouble(((PyFlint*) self)->obval.a),
-                         PyFloat_FromDouble(((PyFlint*) self)->obval.b),
-                         PyFloat_FromDouble(((PyFlint*) self)->obval.v));
+    flint* f = &(((PyFlint*) self)->obval);
+    return Py_BuildValue("O(d)(ddd)", Py_TYPE(self), f->v, f->a, f->b, f->v);
 }
 
 /// @brief The __reduce_ex__ method used by pickle and copy
-///        Rebuilds the flint with the one-argument constructor from the
-///        tracked value, then restores all three members with __setstate__.
-///        (__reduce__ above returns (type, (a, b, v)), which would call the
-///        constructor with three arguments, so pickle can't use it.)
+///        Returns the same recipe as __reduce__.
 /// @param args The pickle protocol (unused: the result suits all protocols)
 /// @return a Tuple (type, (v,), (a, b, v))
 static PyObject* pyflint_reduce_ex(PyObject* self, PyObject* NPY_UNUSED(args)) {
-    flint* f = &(((PyFlint*) self)->obval);
-    return Py_BuildValue("O(d)(ddd)", Py_TYPE(self), f->v, f->a, f->b, f->v);
+    return pyflint_reduce(self, NULL);
 }
 
 /// @brief The __getstate__ method builds the data member as PyObjects
@@ -307,10 +302,8 @@ static PyObject* pyflint_getstate(PyObject* self, PyObject* args) {
     if (!PyArg_ParseTuple(args, ":getstate")) {
         return NULL;
     }
-    return Py_BuildValue("OOO",
-                         PyFloat_FromDouble(((PyFlint*) self)->obval.a),
-                         PyFloat_FromDouble(((PyFlint*) self)->obval.b),
-                         PyFloat_FromDouble(((PyFlint*) self)->obval.v));
+    flint* f = &(((PyFlint*) self)->obval);
+    return Py_BuildValue("(ddd)", f->a, f->b, f->v);
 } 
 
 /// @brief The __setstate__ reads in the data as pickled by __getstate__

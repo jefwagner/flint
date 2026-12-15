@@ -14,11 +14,6 @@ import pytest
 
 from flint import flint
 
-XFAIL_LEAK = pytest.mark.xfail(
-    strict=True,
-    reason="Py_BuildValue('O...', PyFloat_FromDouble(...)) leaks each float")
-XFAIL_REDUCE = pytest.mark.xfail(
-    strict=True, reason="__reduce__ returns (type, (a, b, v)), not a recipe")
 
 CALLS = 20000
 # A leak of one float per call is ~24 bytes per call, so ~470 KiB over
@@ -72,13 +67,11 @@ def growth(call):
     return after - before
 
 
-@XFAIL_LEAK
 def test_getstate_does_not_leak():
     x = make_flint(1.0, 2.0, 1.5)
     assert growth(x.__getstate__) < MAX_GROWTH
 
 
-@XFAIL_LEAK
 def test_reduce_does_not_leak():
     x = make_flint(1.0, 2.0, 1.5)
     assert growth(x.__reduce__) < MAX_GROWTH
@@ -103,7 +96,6 @@ def rebuild(recipe):
     return obj
 
 
-@XFAIL_REDUCE
 @pytest.mark.parametrize("index", range(len(SAMPLES)))
 def test_reduce_rebuilds_bit_for_bit(index):
     x = SAMPLES[index]
@@ -121,7 +113,6 @@ def test_reduce_ex_rebuilds_bit_for_bit(index, protocol):
     assert flint_bits(y) == flint_bits(x)
 
 
-@XFAIL_REDUCE
 def test_reduce_matches_reduce_ex():
     x = make_flint(1.0, 2.0, 1.75)
     assert x.__reduce__() == x.__reduce_ex__(pickle.HIGHEST_PROTOCOL)
