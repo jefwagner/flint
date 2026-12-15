@@ -21,8 +21,3 @@
 .vscode
 # Rust
 **/target
-# pi sessions (PI_CODING_AGENT_SESSION_DIR, set by the rendered devcontainer)
-.pi-sessions/
-
-# Agent worktrees (unsupervised runs)
-worktree/
