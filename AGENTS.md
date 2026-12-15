@@ -12,18 +12,23 @@ It exists to make floating-point equality meaningful: `flint(0.2)*3 ==
 flint(0.6)` is true because equality means the intervals overlap ("could be
 equal"), and ordering means they don't.
 
-Two implementations share the repo. The shipping one is a C extension
-(`src/flint/`) that registers a NumPy dtype through numpy 2's C API (the
-legacy user-dtype API, not NEP 42). Its intended successor is
-`rust/flint-simd`, a nightly-Rust crate that stores arrays as separate lower-
-and upper-bound arrays so the arithmetic vectorises with `std::simd`.
+flint is a C extension (`src/flint/`) that registers a NumPy dtype through
+numpy 2's C API (the legacy user-dtype API, not NEP 42). Since 2026-12-14
+the project is split in two. This repo is **numpy-flint**, which stays a
+numpy dtype and is no longer heading for replacement. The nightly-Rust crate
+`rust/flint-simd`, which stores arrays as separate lower- and upper-bound
+arrays so the arithmetic vectorises with `std::simd`, becomes **jef-flint**:
+a new package in its own repo (`jefwagner/jef-flint`; `jef-flint` on PyPI
+and crates.io, imported as `jef_flint`). Its own array type is not a drop-in
+replacement for a numpy dtype, and an API change that large justifies a new
+project rather than numpy-flint 2.0.
 
-**Status:** low priority, long-term, no deadlines. The C extension is ported
-to numpy 2 (numpy 1.x dropped, 2026-12-12; `notes/numpy2-port.md`) and builds
-and passes its tests on Python 3.11–3.14 with numpy ≥ 2.0. Since 2026-12-14
-flint arrays byteswap and flints pickle, and the flint → builtin casts are
-tested (`notes/casts-byteswap-pickle.md`). Next, long term: the Rust crate
-`rust/flint-simd` replaces the C extension.
+**Status:** low priority, no deadlines. numpy-flint runs on numpy 2 only
+(≥ 2.0) and Python 3.11–3.14 (`notes/numpy2-port.md`,
+`notes/casts-byteswap-pickle.md`). Version 0.4.0 is in preparation
+(`notes/release.md`). Next: an unsupervised goal for the backlog's bug fixes,
+then the 0.4.0 release, then monthly maintenance only
+(`notes/maintenance.md`).
 
 ## System layout
 
@@ -42,11 +47,14 @@ tested (`notes/casts-byteswap-pickle.md`). Next, long term: the Rust crate
   `rust/rust-toolchain.toml` pins `nightly-2026-06-26`.
   - `rust/flint-simd/` — the Rust crate (package name `flint`); see Rust
     crate conventions below. `notes.md` holds its design notes and TODO list.
+  `rust/` is to move to jef-flint, with its history; how, and whether flint
+  keeps a copy, is planned in control. Until then, leave it in place.
 - `legacy/flint-rs/` — superseded PyO3 prototype. Not in the workspace;
   **do not modify it, and don't add it to the workspace.**
 - `.github/workflows/` — `docs.yml` (build docs, deploy to GitHub Pages on
   push to `main`) and `build_wheels.yml` (cibuildwheel, manual dispatch,
-  outdated). **Changed by jef on the host only** (see Credentials).
+  outdated; replacement drafts for jef in `notes/workflows/`). **Changed by
+  jef on the host only** (see Credentials).
 - `agentkit.toml` — the container's specification; agent-kit renders
   `.devcontainer/` from it (see Containment).
 - `.devcontainer/` — the agent container, with pi and Claude Code. Generated
@@ -62,7 +70,11 @@ tested (`notes/casts-byteswap-pickle.md`). Next, long term: the Rust crate
   matrix (2026-12-06); `notes/agentkit-migration.md` the agent-kit render
   review and the latest container check; `notes/casts-byteswap-pickle.md`
   the cast tests, the byteswap and pickle fixes, and the latest
-  Python/numpy matrix (2026-12-14).
+  Python/numpy matrix (2026-12-14);
+  `notes/release.md` the release checklist (0.4.x and later);
+  `notes/maintenance.md` the monthly maintenance checklist;
+  `notes/workflows/` the drafts of `docs.yml` and `build_wheels.yml` for jef
+  to apply on the host.
 - `test.ipynb` — jef's scratch notebook.
 - `CLAUDE.md` — imports this file for Claude Code.
 - `todo.md`, `backlog.md`, `changelog.md` — planning and history.
@@ -78,8 +90,10 @@ otherwise.
 
 **Python 3.11–3.14 with numpy 2 (≥ 2.0) only.** numpy 1.x is not
 supported: the extension targets the numpy 2.0 C API (`NPY_TARGET_VERSION`),
-and `pyproject.toml` requires `numpy>=2.0` to build and run. Checked on
-2026-12-12 with the newest numpy 2 per Python (2.4.6 for 3.11, 2.5.5 for
+and `pyproject.toml` requires `numpy>=2.0` to build and run.
+`pyproject.toml` has `requires-python = ">=3.11"` (raised from `>=3.7` on
+2026-12-15), classifiers for 3.11–3.14, and cibuildwheel's `build` limited
+to cp311–cp314. Checked on 2026-12-12 with the newest numpy 2 per Python (2.4.6 for 3.11, 2.5.5 for
 3.12–3.14) and with the floor, 2.0.0 (`notes/numpy2-port.md`); again on
 2026-12-14, same versions, 222 tests (`notes/casts-byteswap-pickle.md`). The image
 has uv Pythons 3.11–3.14 (from `Dockerfile.local`). The base image also has a
