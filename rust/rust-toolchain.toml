@@ -1,4 +1,7 @@
 # flint-simd uses nightly-only features (portable_simd, macro_metavar_expr).
+# Pinned to a dated nightly so builds don't break when std::simd changes.
+# .devcontainer/Dockerfile installs the same date (ARG RUST_NIGHTLY); a bump
+# has to change both.
 [toolchain]
-channel = "nightly"
+channel = "nightly-2026-06-26"
 components = ["rustfmt", "clippy"]
