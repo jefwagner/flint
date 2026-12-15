@@ -1,3 +1,3 @@
 # todo
 
-Last chunk: workflow drafts applied, release-prep brief finished, closed 2026-12-15.
+Last chunk: pre-0.4.0 bug fixes (unsupervised run), closed 2026-12-15.

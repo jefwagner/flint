@@ -2,6 +2,26 @@
 
 ## 2026-12-15
 
+Goal: goal-2026-12-15-bug-fixes.md (unsupervised run, Claude Code,
+`agent/2026-12-15-bug-fixes`; copy in `notes/goal-2026-12-15-bug-fixes.md`)
+
+- Fixed the four bugs the backlog held for 0.4.0, each test-first:
+  `__hash__` hashed a pointer and is now Python's float hash of the
+  tracked value (NaN by identity; not consistent with overlap equality, as
+  decided, and documented); `__getstate__`/`__reduce__` no longer leak, and
+  `__reduce__` returns the same working recipe as `__reduce_ex__`; flint ↔
+  float16 casts exist; out-of-range flint → integer casts are numpy's own
+  float64 casts instead of C undefined behaviour.
+- float16 and the integer casts delegate to numpy's float64 cast through
+  an array, since numpy's half rounding is in npymath (not linked) and
+  `PyArray_GetCastFunc` is gone in numpy 2. The integer UB was invisible on
+  x86-64/gcc; a UBSan build showed it before the fix and not after.
+- 472 tests (222 before) pass on Python 3.11–3.14 with the newest numpy 2
+  and on numpy 2.0.0, 0 warnings. Details in `notes/bug-fixes.md`. Version
+  unchanged (0.4.0 is jef's to release).
+
+## 2026-12-15
+
 Finishes brief-2026-12-14-release-prep.md (pair session,
 `agent/2026-12-15-workflows-applied`)
 
