@@ -113,7 +113,6 @@ class TestAstype:
         assert_same(a.astype(dtype), expected([2.0] * 5, dtype))
 
 
-@pytest.mark.xfail(strict=True, reason="no flint -> float16 cast")
 def test_astype_float16():
     """flint -> float16 converts v with numpy's double -> half rounding
     (tests/test_float16.py has the edge cases)."""

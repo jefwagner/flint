@@ -4,6 +4,8 @@
 // SPDX-License-Identifier: MIT
 //
 #include <stdint.h>
+#include <string.h>
+#include <fenv.h>
 #include <Python.h>
 
 #define NPY_NO_DEPRECATED_API NPY_1_7_API_VERSION
@@ -1112,21 +1114,65 @@ SCALAR_TO_FLINT(NPY_UINT, npy_uint)
 SCALAR_TO_FLINT(NPY_ULONG, npy_ulong)
 SCALAR_TO_FLINT(NPY_ULONGLONG, npy_ulonglong)
 // real floating points
-// static void npycast_npy_half_flint(void* from, void* to, npy_intp n,
-//                                    void* fromarr, void* toarr) {
-//     npy_half* _from = (npy_half*) from;
-//     flint* _to = (flint*) to;
-//     npy_half h = 0.0;
-//     flint f = {0.0, 0.0, 0.0};
-//     npy_intp i = 0;
-//     for (i=0; i<n; i++) {
-//         h = _from[i];
-//         f.a = npy_half_to_double(npy_half_nextafter(h, NPY_HALF_NINF));
-//         f.b = npy_half_to_double(npy_half_nextafter(h, NPY_HALF_PINF));
-//         f.v = npy_half_to_double(h);
-//         _to[i] = f;
-//     }
-// }
+// The npy_half_* functions live in numpy's static npymath library, which
+// this extension does not link, so float16 -> flint uses these two small
+// helpers on the bits instead. Both are exact (every half is a double).
+/// @brief Convert the bits of a half to a double, exactly; NaN keeps its
+///        sign and payload, as numpy's npy_halfbits_to_doublebits does.
+static double half_bits_to_double(npy_uint16 h) {
+    npy_uint16 h_exp = (h & 0x7c00u) >> 10;
+    npy_uint16 h_man = h & 0x03ffu;
+    double d = 0.0;
+    if (h_exp == 0x1fu) {
+        npy_uint64 bits = (((npy_uint64) (h & 0x8000u)) << 48) |
+                          0x7ff0000000000000ULL |
+                          (((npy_uint64) h_man) << 42);
+        memcpy(&d, &bits, sizeof(d));
+        return d;
+    } else if (h_exp == 0) {
+        d = ldexp((double) h_man, -24);
+    } else {
+        d = ldexp((double) (h_man | 0x0400u), h_exp - 25);
+    }
+    return (h & 0x8000u) ? -d : d;
+}
+/// @brief The next half after h toward +inf (up != 0) or -inf (up == 0),
+///        with C nextafter's rules: NaN stays NaN, an infinity toward
+///        itself stays, and zero steps to the smallest subnormal.
+static npy_uint16 half_bits_next(npy_uint16 h, int up) {
+    if ((h & 0x7fffu) > 0x7c00u) { // NaN
+        return h;
+    }
+    if ((h & 0x7fffu) == 0) { // +-0
+        return up ? 0x0001u : 0x8001u;
+    }
+    if (h == 0x7c00u && up) { // +inf toward +inf
+        return h;
+    }
+    if (h == 0xfc00u && !up) { // -inf toward -inf
+        return h;
+    }
+    // Away from zero adds one to the bits, toward zero subtracts one
+    if ((h & 0x8000u) == 0) {
+        return up ? h + 1 : h - 1;
+    } else {
+        return up ? h - 1 : h + 1;
+    }
+}
+/// @brief float16 -> flint: v is the half, the bounds are the neighbouring
+///        halves, the way float_to_flint brackets a float32.
+static void npycast_npy_half_flint(void* from, void* to, npy_intp n,
+                                   void* fromarr, void* toarr) {
+    npy_half* _from = (npy_half*) from;
+    flint* _to = (flint*) to;
+    npy_intp i = 0;
+    for (i=0; i<n; i++) {
+        npy_uint16 h = _from[i];
+        _to[i].a = half_bits_to_double(half_bits_next(h, 0));
+        _to[i].b = half_bits_to_double(half_bits_next(h, 1));
+        _to[i].v = half_bits_to_double(h);
+    }
+}
 static void npycast_npy_float_flint(void* from, void* to, npy_intp n,
                                     void* fromarr, void* toarr) {
     npy_float* _from = (npy_float*) from;
@@ -1158,6 +1204,45 @@ COMPLEX_TO_FLINT(NPY_CLONGDOUBLE, npy_clongdouble, npy_creall)
 // (PyDataType_GetArrFuncs(double)->cast[...] is NULL), so the conversion is
 // done here directly: a C cast for real types, v != 0 for bool, and the real
 // part with a zero imaginary part for complex types.
+/// @brief Cast the tracked values of n flints to typenum with numpy's own
+///        float64 cast: copy v into a float64 buffer, wrap that buffer and
+///        dst as arrays, and let numpy cast one into the other. The result,
+///        and any warning or error (per np.errstate), are exactly numpy's.
+///        Used where a C conversion could differ from numpy's: float16
+///        (numpy's double -> half rounding is in npymath, not linked here).
+///        The floating point exception flags are restored afterwards, so the
+///        cast that calls this loop doesn't report numpy's flags a second
+///        time. Needs the GIL, which numpy holds for legacy cast functions.
+static void npycast_flint_via_double(const flint* src, void* dst, npy_intp n,
+                                     int typenum) {
+    npy_intp dims[1] = {n};
+    double* buf = NULL;
+    PyObject* from = NULL;
+    PyObject* to = NULL;
+    fexcept_t fpflags;
+    npy_intp i = 0;
+    if (n <= 0 || PyErr_Occurred()) {
+        return;
+    }
+    buf = (double*) PyMem_Malloc(n * sizeof(double));
+    if (buf == NULL) {
+        PyErr_NoMemory();
+        return;
+    }
+    for (i=0; i<n; i++) {
+        buf[i] = src[i].v;
+    }
+    from = PyArray_SimpleNewFromData(1, dims, NPY_DOUBLE, buf);
+    to = PyArray_SimpleNewFromData(1, dims, typenum, dst);
+    if (from != NULL && to != NULL) {
+        fegetexceptflag(&fpflags, FE_ALL_EXCEPT);
+        PyArray_CopyInto((PyArrayObject*) to, (PyArrayObject*) from);
+        fesetexceptflag(&fpflags, FE_ALL_EXCEPT);
+    }
+    Py_XDECREF(from);
+    Py_XDECREF(to);
+    PyMem_Free(buf);
+}
 #define FLINT_TO_TYPE(npy_type_num, type) \
 static void npycast_flint_##type(void* src, void* dst, npy_intp n, \
                                  void* srcarr, void* dstarr) { \
@@ -1203,7 +1288,10 @@ FLINT_TO_TYPE(NPY_USHORT, npy_ushort)
 FLINT_TO_TYPE(NPY_UINT, npy_uint)
 FLINT_TO_TYPE(NPY_ULONG, npy_ulong)
 FLINT_TO_TYPE(NPY_ULONGLONG, npy_ulonglong)
-//FLINT_TO_TYPE(NPY_HALF, npy_half)
+static void npycast_flint_npy_half(void* src, void* dst, npy_intp n,
+                                   void* srcarr, void* dstarr) {
+    npycast_flint_via_double((flint*) src, dst, n, NPY_HALF);
+}
 FLINT_TO_TYPE(NPY_FLOAT, npy_float)
 FLINT_TO_TYPE(NPY_DOUBLE, npy_double)
 FLINT_TO_TYPE(NPY_LONGDOUBLE, npy_longdouble)
@@ -1437,7 +1525,7 @@ PyMODINIT_FUNC PyInit_numpy_flint(void) {
     REGISTER_CAST_FROM_FLINT(NPY_UINT, npy_uint)
     REGISTER_CAST_FROM_FLINT(NPY_ULONG, npy_ulong)
     REGISTER_CAST_FROM_FLINT(NPY_ULONGLONG, npy_ulonglong)
-    // REGISTER_CAST_FROM_FLINT(NPY_HALF, npy_half)
+    REGISTER_CAST_FROM_FLINT(NPY_HALF, npy_half)
     REGISTER_CAST_FROM_FLINT(NPY_FLOAT, npy_float)
     REGISTER_CAST_FROM_FLINT(NPY_DOUBLE, npy_double)
     REGISTER_CAST_FROM_FLINT(NPY_LONGDOUBLE, npy_longdouble)
@@ -1461,7 +1549,7 @@ PyMODINIT_FUNC PyInit_numpy_flint(void) {
     REGISTER_CAST_TO_FLINT(NPY_UINT, npy_uint)
     REGISTER_CAST_TO_FLINT(NPY_ULONG, npy_ulong)
     REGISTER_CAST_TO_FLINT(NPY_ULONGLONG, npy_ulonglong)
-    // REGISTER_CAST_TO_FLINT(NPY_HALF, npy_half)
+    REGISTER_CAST_TO_FLINT(NPY_HALF, npy_half)
     REGISTER_CAST_TO_FLINT(NPY_FLOAT, npy_float)
     REGISTER_CAST_TO_FLINT(NPY_DOUBLE, npy_double)
     REGISTER_CAST_TO_FLINT(NPY_LONGDOUBLE, npy_longdouble)
@@ -1485,7 +1573,7 @@ PyMODINIT_FUNC PyInit_numpy_flint(void) {
     REGISTER_COERSION_FROM(NPY_UINT, npy_uint)
     REGISTER_COERSION_FROM(NPY_ULONG, npy_ulong)
     REGISTER_COERSION_FROM(NPY_ULONGLONG, npy_ulonglong)
-    // REGISTER_COERSION_FROM(NPY_HALF, npy_half)
+    REGISTER_COERSION_FROM(NPY_HALF, npy_half)
     REGISTER_COERSION_FROM(NPY_FLOAT, npy_float)
     REGISTER_COERSION_FROM(NPY_DOUBLE, npy_double)
     // Small macro for registering methods that match name with existing numpy
