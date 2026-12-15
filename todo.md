@@ -1,3 +1,3 @@
 # todo
 
-Last chunk: flint casts tests, byteswap and pickle fixes, closed 2026-12-14.
+Last chunk: numpy-flint 0.4 release prep (brief), closed 2026-12-15.

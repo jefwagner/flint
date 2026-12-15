@@ -1,5 +1,28 @@
 # changelog
 
+## 2026-12-15
+
+Brief: brief-2026-12-14-release-prep.md (pair session,
+`agent/2026-12-14-release-prep`)
+
+- Recorded the split decided in control on 2026-12-14: this repo is
+  numpy-flint, a numpy dtype that gets monthly maintenance only, and the Rust
+  crate in `rust/` moves to a new package, jef-flint (planned in control).
+  `AGENTS.md` and `backlog.md` say so.
+- `requires-python` raised from `>=3.7` to `>=3.11`, with classifiers for
+  3.11–3.14 and cibuildwheel's `build` limited to cp311–cp314. 222 tests pass
+  on 3.11 (numpy 2.4.6) and 3.12 (numpy 2.5.5).
+- Drafts of `docs.yml` and `build_wheels.yml` in `notes/workflows/`, for jef
+  to copy over `.github/workflows/` on the host. The wheel build uses
+  cibuildwheel 3.4.1 (the brief's 3.x; 4.4 exists), current runners,
+  `upload-artifact@v4`, an sdist job, and PyPI trusted publishing on a `v*`
+  tag. Checked in the container: both parse, and
+  `--print-build-identifiers` lists 24 wheels, all cp311–cp314.
+- New checklists: `notes/release.md` (0.4.x releases; each step marked
+  jef's or an agent's) and `notes/maintenance.md` (monthly).
+- Found on the way: Python 3.15 is out, and numpy 2.5.5 has no cp311 wheels.
+  Both are in `notes/maintenance.md` for the first maintenance pass.
+
 ## 2026-12-14
 
 Goal: goal-2026-12-14-casts-byteswap-pickle.md (unsupervised run,
