@@ -1202,14 +1202,17 @@ COMPLEX_TO_FLINT(NPY_CLONGDOUBLE, npy_clongdouble, npy_creall)
 // This section uses the v value and converts it the way numpy converts a
 // double. numpy 2 no longer fills the legacy cast table for its builtin types
 // (PyDataType_GetArrFuncs(double)->cast[...] is NULL), so the conversion is
-// done here directly: a C cast for real types, v != 0 for bool, and the real
-// part with a zero imaginary part for complex types.
+// done here: numpy's own float64 cast through an array (below) for float16
+// and the integers, a C cast for the other real types, v != 0 for bool, and
+// the real part with a zero imaginary part for complex types.
 /// @brief Cast the tracked values of n flints to typenum with numpy's own
 ///        float64 cast: copy v into a float64 buffer, wrap that buffer and
 ///        dst as arrays, and let numpy cast one into the other. The result,
 ///        and any warning or error (per np.errstate), are exactly numpy's.
 ///        Used where a C conversion could differ from numpy's: float16
-///        (numpy's double -> half rounding is in npymath, not linked here).
+///        (numpy's double -> half rounding is in npymath, not linked here),
+///        and the integers (a C cast of an out-of-range or NaN double to an
+///        integer is undefined behaviour; numpy's cast defines it).
 ///        The floating point exception flags are restored afterwards, so the
 ///        cast that calls this loop doesn't report numpy's flags a second
 ///        time. Needs the GIL, which numpy holds for legacy cast functions.
@@ -1242,6 +1245,15 @@ static void npycast_flint_via_double(const flint* src, void* dst, npy_intp n,
     Py_XDECREF(from);
     Py_XDECREF(to);
     PyMem_Free(buf);
+}
+/// @brief A macro to define conversions from flint to integer types, through
+///        numpy's own float64 cast
+/// @param npy_type_num The NumPy dtype number
+/// @param type The c integer type
+#define FLINT_TO_INT(npy_type_num, type) \
+static void npycast_flint_##type(void* src, void* dst, npy_intp n, \
+                                 void* srcarr, void* dstarr) { \
+    npycast_flint_via_double((flint*) src, dst, n, npy_type_num); \
 }
 #define FLINT_TO_TYPE(npy_type_num, type) \
 static void npycast_flint_##type(void* src, void* dst, npy_intp n, \
@@ -1278,16 +1290,16 @@ static void npycast_flint_npy_bool(void* src, void* dst, npy_intp n,
         _dst[i] = (_src[i].v != 0);
     }
 }
-FLINT_TO_TYPE(NPY_BYTE, npy_byte)
-FLINT_TO_TYPE(NPY_SHORT, npy_short)
-FLINT_TO_TYPE(NPY_INT, npy_int)
-FLINT_TO_TYPE(NPY_LONG, npy_long)
-FLINT_TO_TYPE(NPY_LONGLONG, npy_longlong)
-FLINT_TO_TYPE(NPY_UBYTE, npy_ubyte)
-FLINT_TO_TYPE(NPY_USHORT, npy_ushort)
-FLINT_TO_TYPE(NPY_UINT, npy_uint)
-FLINT_TO_TYPE(NPY_ULONG, npy_ulong)
-FLINT_TO_TYPE(NPY_ULONGLONG, npy_ulonglong)
+FLINT_TO_INT(NPY_BYTE, npy_byte)
+FLINT_TO_INT(NPY_SHORT, npy_short)
+FLINT_TO_INT(NPY_INT, npy_int)
+FLINT_TO_INT(NPY_LONG, npy_long)
+FLINT_TO_INT(NPY_LONGLONG, npy_longlong)
+FLINT_TO_INT(NPY_UBYTE, npy_ubyte)
+FLINT_TO_INT(NPY_USHORT, npy_ushort)
+FLINT_TO_INT(NPY_UINT, npy_uint)
+FLINT_TO_INT(NPY_ULONG, npy_ulong)
+FLINT_TO_INT(NPY_ULONGLONG, npy_ulonglong)
 static void npycast_flint_npy_half(void* src, void* dst, npy_intp n,
                                    void* srcarr, void* dstarr) {
     npycast_flint_via_double((flint*) src, dst, n, NPY_HALF);
