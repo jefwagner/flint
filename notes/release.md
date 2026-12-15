@@ -7,11 +7,13 @@ Patch releases follow the same list; skip the one-time steps.
 
 ## One time, before the first release by this list
 
-1. **[jef, host] Apply the workflow drafts.** Copy
-   `notes/workflows/docs.yml` and `notes/workflows/build_wheels.yml` over
-   the files in `.github/workflows/`, on a `jef/*` branch, and merge through
-   a PR into `dev`. (The agent PAT has no Workflows permission.) Then an
-   agent deletes `notes/workflows/`.
+All three done 2026-12-15. Kept for reference, should they ever need
+redoing.
+
+1. **[jef, host] Apply the workflow drafts.** Done in PR #17: the drafts
+   (then in `notes/workflows/`, since deleted) replaced `docs.yml` and
+   `build_wheels.yml` in `.github/workflows/`. Workflow changes are always
+   jef's, on the host: the agent PAT has no Workflows permission.
 2. **[jef, host] Create the `pypi` environment** in the GitHub repo
    (Settings → Environments). Optionally add jef as a required reviewer, so
    every upload waits for a click.

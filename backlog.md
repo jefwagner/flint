@@ -1,13 +1,5 @@
 # backlog
 
-- Drop `numpy<2` from `.github/workflows/docs.yml` (host-only change): the C
-  extension is ported to numpy 2 (`notes/numpy2-port.md`). Draft ready to
-  copy over it: `notes/workflows/docs.yml`.
-- Update `.github/workflows/build_wheels.yml` (host-only): runners
-  ubuntu-20.04/windows-2019/macos-11 are retired, `upload-artifact@v3` is
-  deprecated, cibuildwheel 2.12.1 is old. Draft ready to copy over it:
-  `notes/workflows/build_wheels.yml` (cibuildwheel 3.4.1, cp311–cp314,
-  sdist, PyPI trusted publishing on a `v*` tag); steps in `notes/release.md`.
 - Add a flint → float16 cast: none is registered (the `NPY_HALF` lines are
   commented out in `numpy_flint.c`), so `astype(np.float16)` raises
   `TypeError`; `test_astype_float16_has_no_cast` pins that today

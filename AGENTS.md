@@ -52,9 +52,10 @@ then the 0.4.0 release, then monthly maintenance only
 - `legacy/flint-rs/` — superseded PyO3 prototype. Not in the workspace;
   **do not modify it, and don't add it to the workspace.**
 - `.github/workflows/` — `docs.yml` (build docs, deploy to GitHub Pages on
-  push to `main`) and `build_wheels.yml` (cibuildwheel, manual dispatch,
-  outdated; replacement drafts for jef in `notes/workflows/`). **Changed by
-  jef on the host only** (see Credentials).
+  push to `main`) and `build_wheels.yml` (cibuildwheel 3.4.1: wheels for
+  cp311–cp314 and an sdist on manual dispatch; on a `v*` tag, also uploads
+  to PyPI by trusted publishing; see `notes/release.md`). **Changed by jef
+  on the host only** (see Credentials).
 - `agentkit.toml` — the container's specification; agent-kit renders
   `.devcontainer/` from it (see Containment).
 - `.devcontainer/` — the agent container, with pi and Claude Code. Generated
@@ -72,9 +73,7 @@ then the 0.4.0 release, then monthly maintenance only
   the cast tests, the byteswap and pickle fixes, and the latest
   Python/numpy matrix (2026-12-14);
   `notes/release.md` the release checklist (0.4.x and later);
-  `notes/maintenance.md` the monthly maintenance checklist;
-  `notes/workflows/` the drafts of `docs.yml` and `build_wheels.yml` for jef
-  to apply on the host.
+  `notes/maintenance.md` the monthly maintenance checklist.
 - `test.ipynb` — jef's scratch notebook.
 - `CLAUDE.md` — imports this file for Claude Code.
 - `todo.md`, `backlog.md`, `changelog.md` — planning and history.

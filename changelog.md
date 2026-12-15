@@ -2,6 +2,19 @@
 
 ## 2026-12-15
 
+Finishes brief-2026-12-14-release-prep.md (pair session,
+`agent/2026-12-15-workflows-applied`)
+
+- jef applied the workflow drafts on the host (PR #17), created the `pypi`
+  environment and registered numpy-flint's trusted publisher on PyPI, so
+  `notes/release.md`'s one-time steps are done. A `v*` tag now builds the
+  wheels and sdist and uploads them to PyPI.
+- Deleted `notes/workflows/` (identical to `.github/workflows/` once
+  applied), dropped the two workflow items from `backlog.md`, and brought
+  `AGENTS.md` and `notes/release.md` up to date.
+
+## 2026-12-15
+
 Brief: brief-2026-12-14-release-prep.md (pair session,
 `agent/2026-12-14-release-prep`)
 
