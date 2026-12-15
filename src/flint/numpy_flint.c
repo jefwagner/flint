@@ -264,23 +264,18 @@ static PyObject* pyflint_str(PyObject* self) {
     return PyObject_Str(V);
 }
 
-/// @brief The __hash__ function create an unique-ish integer from the flint.
-///        Implements Bob Jenkin's one-at-a-time hash.
+/// @brief The __hash__ function hashes the tracked value with Python's float
+///        hash, so hash(f) == hash(float(f.v)) for every flint whose tracked
+///        value is not NaN (+-0.0 and +-inf included). A NaN tracked value
+///        hashes the way Python hashes a NaN float: by object identity.
+///        That is consistent with ==, since a flint with a NaN is never ==
+///        anything. The hash does NOT agree with overlap equality: two
+///        flints that are == because their intervals overlap, but have
+///        different tracked values, may hash differently. A dict or set
+///        therefore keys flints by their tracked value, not by overlap.
 /// @return An integer to be used in a hash-table
 static Py_hash_t pyflint_hash(PyObject *self) {
-    flint* f = &(((PyFlint*)self)->obval);
-    uint8_t* flint_as_data = (uint8_t*) &f;
-    size_t i = 0;
-    Py_hash_t h = 0;
-    for (i=0; i<sizeof(flint); ++i) {
-        h += flint_as_data[i];
-        h += h << 10;
-        h ^= h >> 6;
-    }
-    h += h << 3;
-    h ^= h >> 11;
-    h += h << 15;
-    return (h==-1)?2:h;
+    return _Py_HashDouble(self, ((PyFlint*) self)->obval.v);
 }
 
 /// @brief The __reduce__ method reproduces the internal structure of the flint 

@@ -13,8 +13,6 @@ import pytest
 
 from flint import flint
 
-XFAIL_HASH = pytest.mark.xfail(
-    strict=True, reason="pyflint_hash hashes the pointer &f, not the flint")
 
 
 def make_flint(a, b, v):
@@ -31,13 +29,11 @@ VALUES = [
 ]
 
 
-@XFAIL_HASH
 def test_hash_equal_for_same_value():
     for v in VALUES:
         assert hash(flint(v)) == hash(flint(v))
 
 
-@XFAIL_HASH
 def test_hash_equal_for_different_arithmetic_paths():
     paths = [flint(1.5), flint(3.0) / 2, flint(0.5) + 1, flint(0.75) * 2,
              flint(2.5) - 1, -flint(-1.5)]
@@ -45,31 +41,26 @@ def test_hash_equal_for_different_arithmetic_paths():
     assert len({hash(p) for p in paths}) == 1
 
 
-@XFAIL_HASH
 def test_hash_equal_for_same_value_different_bounds():
     x = make_flint(1.0, 2.0, 1.5)
     y = make_flint(1.4, 1.6, 1.5)
     assert hash(x) == hash(y)
 
 
-@XFAIL_HASH
 @pytest.mark.parametrize("v", VALUES)
 def test_hash_is_float_hash_of_v(v):
     assert hash(flint(v)) == hash(float(flint(v).v))
 
 
-@XFAIL_HASH
 def test_hash_of_signed_zeros():
     assert hash(flint(0.0)) == hash(flint(-0.0)) == hash(0.0) == 0
 
 
-@XFAIL_HASH
 def test_hash_of_infinities():
     assert hash(flint(math.inf)) == hash(math.inf)
     assert hash(flint(-math.inf)) == hash(-math.inf)
 
 
-@XFAIL_HASH
 def test_hash_of_integral_values_matches_int():
     for n in [0, 1, -1, 2, 1000, -(2**40)]:
         assert hash(flint(n)) == hash(n)
@@ -95,7 +86,6 @@ def test_nan_flint_is_never_equal():
             assert not (b == a)
 
 
-@XFAIL_HASH
 def test_flint_as_dict_key():
     d = {flint(1.5): "a", flint(-0.0): "z", flint(math.inf): "i"}
     assert d[flint(1.5)] == "a"
@@ -104,7 +94,6 @@ def test_flint_as_dict_key():
     assert d[flint(math.inf)] == "i"
 
 
-@XFAIL_HASH
 def test_flint_in_set():
     s = {flint(1.5), flint(1.5), flint(3.0) / 2, flint(2.0)}
     assert len(s) == 2
@@ -112,7 +101,6 @@ def test_flint_in_set():
     assert flint(0.5) + 1.5 in s
 
 
-@XFAIL_HASH
 def test_nan_flint_in_dict_by_identity():
     """Like a NaN float (Python >= 3.10), a NaN-v flint hashes by identity:
     _Py_HashDouble(self, nan) is the pointer hash, object.__hash__."""
