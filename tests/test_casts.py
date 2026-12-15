@@ -113,13 +113,14 @@ class TestAstype:
         assert_same(a.astype(dtype), expected([2.0] * 5, dtype))
 
 
-def test_astype_float16_has_no_cast():
-    """No flint -> float16 cast is registered (the cast is commented out in
-    numpy_flint.c), so numpy refuses it. Pins current behaviour; see
-    backlog.md."""
-    a = flint_array([1.5, 2.5])
-    with pytest.raises(TypeError):
-        a.astype(np.float16)
+@pytest.mark.xfail(strict=True, reason="no flint -> float16 cast")
+def test_astype_float16():
+    """flint -> float16 converts v with numpy's double -> half rounding
+    (tests/test_float16.py has the edge cases)."""
+    vals = [v for v in tracked_values(np.dtype(np.float16))
+            if not abs(v) > 65504]  # out of range: test_float16.py
+    a = flint_array(vals)
+    assert_same(a.astype(np.float16), expected(vals, np.dtype(np.float16)))
 
 
 def test_many_casts_in_one_process():
