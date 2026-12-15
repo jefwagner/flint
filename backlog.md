@@ -23,4 +23,9 @@
   `(flint, (a, b, v))`, but the constructor takes one argument; pickle uses
   `__reduce_ex__` instead). Changing `__reduce__`'s shape means changing
   `TestState.test_reduce`.
+- Support Python 3.15 (monthly maintenance, `notes/maintenance.md` §3): it
+  is out, and numpy 2.5.5 has cp315 wheels. Needs the test matrix on 3.15,
+  its classifier, `cp315-*` in cibuildwheel's `build`, 3.15 in
+  `Dockerfile.local` (jef, host), and perhaps cibuildwheel 4.x (4.4 builds
+  cp315; whether 3.4.1 does is unchecked). Moving to 4.x is jef's call.
 - `rust/` moves to jef-flint (planned in control).
