@@ -1,0 +1,14 @@
+# flint's toolchains, baked into the image so a session downloads nothing
+# (brief 2026-12-12, decision 2). The rendered Dockerfile ends as root;
+# each install runs as vscode with runuser, as agent-kit's extras do, into
+# the base image's vscode-owned CARGO_HOME/RUSTUP_HOME and uv dirs.
+
+# The nightly rust/rust-toolchain.toml pins (flint-simd needs portable_simd
+# and macro_metavar_expr). The date is written in both places because the
+# build context (.devcontainer/) can't see rust/: a bump changes both.
+ARG RUST_NIGHTLY=nightly-2026-06-26
+RUN runuser -u vscode -- "$CARGO_HOME/bin/rustup" toolchain install "${RUST_NIGHTLY}" --profile minimal -c rustfmt -c clippy
+
+# uv Pythons for the C extension: 3.11/3.12 build and test today (numpy
+# 1.26); 3.13/3.14 are for the numpy 2 port. `uv venv -p 3.x` finds them.
+RUN runuser -u vscode -- uv python install 3.11 3.12 3.13 3.14

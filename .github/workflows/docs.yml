@@ -26,11 +26,10 @@ jobs:
           python-version: "3.12"
 
       - name: Install build and docs dependencies
-        # numpy<2: numpy_flint.c uses the numpy 1.x C API and does not compile
-        # against numpy 2. libclang provides the `clang` bindings hawkmoth needs.
+        # libclang provides the `clang` bindings hawkmoth needs.
         run: |
           python -m pip install --upgrade pip
-          python -m pip install "numpy<2" setuptools sphinx furo sphinx-prompt hawkmoth libclang
+          python -m pip install "numpy>=2" setuptools sphinx furo sphinx-prompt hawkmoth libclang
 
       - name: Build the C extension in place
         # docs/conf.py imports flint from ../src, so the compiled module has to
