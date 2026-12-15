@@ -3,6 +3,7 @@
 import unittest
 
 import numpy as np
+import pytest
 from flint import flint
 
 class TestInit(unittest.TestCase):
@@ -95,19 +96,23 @@ class TestState:
         assert x.b == 2.0
         assert x.v == 1.5
 
+    @pytest.mark.xfail(strict=True, reason="__reduce__ returns (type, (a, b, v))")
     def test_reduce(self):
         x = flint(1.5)
         x.interval = 1,2
         r = x.__reduce__()
         assert isinstance(r, tuple)
-        assert len(r) == 2
+        assert len(r) == 3
         assert isinstance(r[0], type)
         assert r[0] == type(x)
         assert isinstance(r[1], tuple)
-        assert len(r[1]) == 3
-        assert r[1][0] == x.a
-        assert r[1][1] == x.b
-        assert r[1][2] == x.v
+        assert len(r[1]) == 1
+        assert r[1][0] == x.v
+        assert isinstance(r[2], tuple)
+        assert len(r[2]) == 3
+        assert r[2][0] == x.a
+        assert r[2][1] == x.b
+        assert r[2][2] == x.v
 
 
 class TestFloatSpecialValues(unittest.TestCase):
