@@ -62,8 +62,9 @@ project rather than numpy-flint 2.0.
   `.devcontainer/` from it (see Containment).
 - `.devcontainer/` — the agent container, with pi and Claude Code. Generated
   by `agentkit render`: **never edit it by hand**, except `Dockerfile.local`.
-  Rendered: `Dockerfile` (`FROM agent-base:<tag>`), `devcontainer.json`, and
-  `git-askpass.sh`, which supplies the repo PAT inside it. `Dockerfile.local`
+  Rendered: `Dockerfile` (`FROM agent-base:<tag>`), `devcontainer.json`,
+  `git-askpass.sh`, which supplies the repo PAT inside it, and
+  `gh-wrapper.sh`, baked in as `/usr/local/bin/gh` (the `gh` extra). `Dockerfile.local`
   is flint's own, appended verbatim to the rendered `Dockerfile`: it bakes in
   the pinned nightly and uv Pythons 3.11–3.14.
 - `.pi-sessions/` — pi's sessions (gitignored).
@@ -289,12 +290,20 @@ changes only through PRs jef merges.
 ### Credentials
 
 Agent sessions push as `jefwagner` with a fine-grained PAT scoped to
-`jefwagner/flint` only (Contents read/write; see the `pat-setup` skill). It
+`jefwagner/flint` only (Contents and Pull requests read/write; see the
+`pat-setup` skill). It
 lives at `~/.config/jef/flint-pat` (mode 600, outside the repo) and is mounted
 at the same path. The rendered `.devcontainer/git-askpass.sh` reads it at
 call time; `devcontainer.json`
 sets `GIT_ASKPASS`, `GIT_TERMINAL_PROMPT=0` and `GIT_SSH_COMMAND=/bin/false`.
 The remote is HTTPS.
+
+`gh` is installed (the `gh` extra) behind a rendered wrapper,
+`/usr/local/bin/gh`, which runs `/usr/bin/gh` with the same PAT as
+`GH_TOKEN` for that call only. It refuses `gh auth` (it can print the
+token) and `gh pr merge` (agents open PRs; jef merges). Hygiene, not a
+boundary: the real `gh` is reachable by path, which the global rules
+forbid.
 
 The PAT has **no Workflows permission**, so a push that changes
 `.github/workflows/` is refused. CI, docs-deploy and wheel-build changes are
