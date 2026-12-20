@@ -42,18 +42,27 @@ redoing.
 8. **[jef, host] `dev` → `main` PR.** Merging it redeploys the docs
    (jefwagner.github.io/flint); check that the site updated.
 9. **[jef, host] Tag** the merge commit on `main` and push the tag:
-   `git tag -a v0.4.0 -m "numpy-flint 0.4.0"`, then
-   `git push origin v0.4.0`. Tags are `v<version>`.
+   `git tag -a v<version> -m "numpy-flint <version>"`, then
+   `git push origin v<version>`. Tags are `v<version>`.
 10. **[jef, host] Wheels, sdist and PyPI.** The tag push runs the Build
     workflow: the builds, then `upload_pypi`, which publishes by trusted
     publishing (approve it if the `pypi` environment needs a reviewer).
-11. **[agent] Check the release from PyPI**, in a clean venv outside the
-    repo's `.venv`:
+    Note any warnings from the runs in the release's note.
+11. **[agent] Check the release from PyPI**, in fresh venvs in a tmpdir
+    outside the repo. First, what PyPI serves (24 wheels and the sdist,
+    `requires_python`, `requires_dist`):
     ```sh
-    uv venv -p 3.12 $TMP/rel && . $TMP/rel/bin/activate
-    uv pip install --no-cache "numpy-flint==0.4.0" pytest
-    python -c "import flint; print(flint.__version__)"   # 0.4.0
-    python -m pytest tests -q                            # no PYTHONPATH: tests the installed wheel
+    curl -s https://pypi.org/pypi/numpy-flint/<version>/json | python -c \
+      "import json,sys; d=json.load(sys.stdin); print(d['info']['requires_python'], d['info']['requires_dist']); [print(u['filename']) for u in d['urls']]"
     ```
-    Then once more with `--no-binary numpy-flint`, to check that the sdist
-    builds.
+    Then the tests from the release's own tag, on the oldest and newest
+    supported Python from wheels, and once on 3.12 from the sdist:
+    ```sh
+    git archive v<version> tests | tar -x -C $TMP      # the repo's tests/, not on sys.path otherwise
+    uv venv -p 3.11 $TMP/rel-3.11
+    uv pip install --python $TMP/rel-3.11/bin/python --refresh-package numpy-flint "numpy-flint==<version>" pytest
+    cd $TMP && rel-3.11/bin/python -c "import flint; print(flint.__version__)"   # <version>
+    rel-3.11/bin/python -m pytest tests -q                # no PYTHONPATH: tests the installed wheel
+    ```
+    Repeat for the newest Python, and on 3.12 with `--no-binary numpy-flint`
+    (the sdist builds). Record it all in `notes/release-<version>.md`.

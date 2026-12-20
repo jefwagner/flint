@@ -1,5 +1,25 @@
 # changelog
 
+## 2026-12-20
+
+Brief: brief-2026-12-20-release-0.4.0.md (pair session, Claude Code,
+`agent/2026-12-20-release-0.4.0` and `agent/2026-12-20-release-0.4.0-check`)
+
+- Released numpy-flint 0.4.0 (entry below): the changelog entry went in by
+  PR #22, jef dry-ran the wheels, merged `dev` → `main` (#23), tagged
+  `v0.4.0` and PyPI published it by trusted publishing.
+- Checked what PyPI serves (24 wheels for cp311–cp314 and the sdist) and
+  installed it in fresh venvs: wheels on 3.11 and 3.14, the sdist on 3.12,
+  472 tests passing on each against the tag's tests. Details in
+  `notes/release-0.4.0.md`.
+- Found for the first maintenance pass (`backlog.md`): cibuildwheel's
+  `pp*` skip selector warns, the workflows' actions run on deprecated
+  Node 20, and `docs/c_ext.rst` still shows numpy 1-era build
+  requirements. `notes/release.md` step 11 now says where the tests come
+  from and checks the oldest and newest Python.
+- The container gained the `gh` extra (a wrapper that supplies the repo
+  PAT per call), and the agents now open their own PRs.
+
 ## 0.4.0 (2026-12-20)
 
 First release of numpy-flint since 0.3.4, ported to numpy 2.

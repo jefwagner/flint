@@ -25,11 +25,12 @@ project rather than numpy-flint 2.0.
 
 **Status:** low priority, no deadlines. numpy-flint runs on numpy 2 only
 (≥ 2.0) and Python 3.11–3.14 (`notes/numpy2-port.md`,
-`notes/casts-byteswap-pickle.md`). Version 0.4.0 is in preparation
-(`notes/release.md`). The backlog's four bugs (hash, state leaks and
-`__reduce__`, float16 casts, out-of-range integer casts) are fixed
-(`notes/bug-fixes.md`, 472 tests). Next: the 0.4.0 release, jef's
-(`notes/release.md`), then monthly maintenance only (`notes/maintenance.md`).
+`notes/casts-byteswap-pickle.md`). **0.4.0 was released on 2026-12-20**
+(PyPI: 24 wheels for cp311–cp314 and an sdist; `notes/release-0.4.0.md`),
+with the backlog's four pre-release bugs fixed (`notes/bug-fixes.md`, 472
+tests). Next: monthly maintenance only (`notes/maintenance.md`); the first
+pass takes Python 3.15, then the cibuildwheel `pp*` selector, the workflows'
+Node 20 actions and `docs/c_ext.rst` (`backlog.md`).
 
 ## System layout
 
@@ -78,6 +79,7 @@ project rather than numpy-flint 2.0.
   `notes/bug-fixes.md` the four pre-0.4.0 bug fixes and the latest matrix
   (2026-12-15);
   `notes/release.md` the release checklist (0.4.x and later);
+  `notes/release-0.4.0.md` the 0.4.0 release and its check from PyPI;
   `notes/maintenance.md` the monthly maintenance checklist.
 - `test.ipynb` — jef's scratch notebook.
 - `CLAUDE.md` — imports this file for Claude Code.
