@@ -5,6 +5,20 @@
   its classifier, `cp315-*` in cibuildwheel's `build`, 3.15 in
   `Dockerfile.local` (jef, host), and perhaps cibuildwheel 4.x (4.4 builds
   cp315; whether 3.4.1 does is unchecked). Moving to 4.x is jef's call.
+- Drop the `pp*` skip selector from `pyproject.toml` (monthly
+  maintenance): cibuildwheel 3.x warns "Invalid skip selector: 'pp*'"
+  because it builds no PyPy by default. Remove the top-level
+  `skip = "pp*"` and make linux `skip = "*musllinux*"`
+  (`notes/release-0.4.0.md`).
+- Bump the workflows' actions off Node 20 (monthly maintenance; jef,
+  host): every run warns "Node.js 20 is deprecated". `checkout@v4`,
+  `setup-python@v5`, `upload-artifact@v4`, `download-artifact@v4`,
+  `setup-qemu-action@v3`, `configure-pages@v5`, `upload-pages-artifact@v3`
+  and `deploy-pages@v4` go to their Node 24 majors (check each action's
+  releases first).
+- `docs/c_ext.rst:15` shows downstream C projects building with
+  `oldest-supported-numpy` and `numpy-flint>=0.3.3`; for numpy 2 it should
+  be `numpy>=2.0` and `numpy-flint>=0.4.0` (found at the 0.4.0 release).
 - `rust/` moves to jef-flint (planned in control).
 - float64 → flint and float32 → flint casts warn "overflow encountered in
   cast" at the type's maximum (`nextafter(max, inf)` sets the overflow

@@ -1,3 +1,3 @@
 # todo
 
-Last chunk: pre-0.4.0 bug fixes (unsupervised run), closed 2026-12-15.
+Last chunk: numpy-flint 0.4.0 release and PyPI check (pair), closed 2026-12-20.
