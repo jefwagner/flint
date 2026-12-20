@@ -26,9 +26,10 @@ project rather than numpy-flint 2.0.
 **Status:** low priority, no deadlines. numpy-flint runs on numpy 2 only
 (≥ 2.0) and Python 3.11–3.14 (`notes/numpy2-port.md`,
 `notes/casts-byteswap-pickle.md`). Version 0.4.0 is in preparation
-(`notes/release.md`). Next: an unsupervised goal for the backlog's bug fixes,
-then the 0.4.0 release, then monthly maintenance only
-(`notes/maintenance.md`).
+(`notes/release.md`). The backlog's four bugs (hash, state leaks and
+`__reduce__`, float16 casts, out-of-range integer casts) are fixed
+(`notes/bug-fixes.md`, 472 tests). Next: the 0.4.0 release, jef's
+(`notes/release.md`), then monthly maintenance only (`notes/maintenance.md`).
 
 ## System layout
 
@@ -37,7 +38,8 @@ then the 0.4.0 release, then monthly maintenance only
   in C, header-only), `__init__.py` (version, `get_include()`).
 - `tests/` — pytest suite for the extension: `test_flint.py` (the original
   56), `test_casts.py` (flint → builtin casts), `test_byteswap.py`,
-  `test_pickle.py`.
+  `test_pickle.py`, `test_hash.py`, `test_state.py` (leaks, reduce
+  recipes), `test_float16.py`, `test_int_casts.py` (out of range).
 - `setup.py`, `pyproject.toml` — setuptools build of the extension;
   `pyproject.toml` also holds the cibuildwheel config. `MANIFEST.in`.
 - `docs/` — Sphinx sources (furo theme, hawkmoth for the C API pages);
@@ -60,8 +62,9 @@ then the 0.4.0 release, then monthly maintenance only
   `.devcontainer/` from it (see Containment).
 - `.devcontainer/` — the agent container, with pi and Claude Code. Generated
   by `agentkit render`: **never edit it by hand**, except `Dockerfile.local`.
-  Rendered: `Dockerfile` (`FROM agent-base:<tag>`), `devcontainer.json`, and
-  `git-askpass.sh`, which supplies the repo PAT inside it. `Dockerfile.local`
+  Rendered: `Dockerfile` (`FROM agent-base:<tag>`), `devcontainer.json`,
+  `git-askpass.sh`, which supplies the repo PAT inside it, and
+  `gh-wrapper.sh`, baked in as `/usr/local/bin/gh` (the `gh` extra). `Dockerfile.local`
   is flint's own, appended verbatim to the rendered `Dockerfile`: it bakes in
   the pinned nightly and uv Pythons 3.11–3.14.
 - `.pi-sessions/` — pi's sessions (gitignored).
@@ -72,6 +75,8 @@ then the 0.4.0 release, then monthly maintenance only
   review and the latest container check; `notes/casts-byteswap-pickle.md`
   the cast tests, the byteswap and pickle fixes, and the latest
   Python/numpy matrix (2026-12-14);
+  `notes/bug-fixes.md` the four pre-0.4.0 bug fixes and the latest matrix
+  (2026-12-15);
   `notes/release.md` the release checklist (0.4.x and later);
   `notes/maintenance.md` the monthly maintenance checklist.
 - `test.ipynb` — jef's scratch notebook.
@@ -94,7 +99,8 @@ and `pyproject.toml` requires `numpy>=2.0` to build and run.
 2026-12-15), classifiers for 3.11–3.14, and cibuildwheel's `build` limited
 to cp311–cp314. Checked on 2026-12-12 with the newest numpy 2 per Python (2.4.6 for 3.11, 2.5.5 for
 3.12–3.14) and with the floor, 2.0.0 (`notes/numpy2-port.md`); again on
-2026-12-14, same versions, 222 tests (`notes/casts-byteswap-pickle.md`). The image
+2026-12-14, same versions, 222 tests (`notes/casts-byteswap-pickle.md`), and
+on 2026-12-15, 472 tests (`notes/bug-fixes.md`). The image
 has uv Pythons 3.11–3.14 (from `Dockerfile.local`). The base image also has a
 system Python 3.12 (`/usr/bin/python3`): don't build against it; use
 `uv venv -p`.
@@ -105,7 +111,7 @@ system Python 3.12 (`/usr/bin/python3`): don't build against it; use
 uv venv -p 3.12 .venv && . .venv/bin/activate          # .venv is gitignored; any of 3.11-3.14
 uv pip install --only-binary numpy "numpy>=2" setuptools pytest
 python setup.py build_ext --inplace                      # .so lands in src/flint/, gitignored
-PYTHONPATH=src python -m pytest tests -q                 # 222 passed, 0 warnings
+PYTHONPATH=src python -m pytest tests -q                 # 472 passed, 0 warnings
 ```
 
 Built `.so` files carry the Python tag (`cpython-312`), so builds for two
@@ -284,12 +290,20 @@ changes only through PRs jef merges.
 ### Credentials
 
 Agent sessions push as `jefwagner` with a fine-grained PAT scoped to
-`jefwagner/flint` only (Contents read/write; see the `pat-setup` skill). It
+`jefwagner/flint` only (Contents and Pull requests read/write; see the
+`pat-setup` skill). It
 lives at `~/.config/jef/flint-pat` (mode 600, outside the repo) and is mounted
 at the same path. The rendered `.devcontainer/git-askpass.sh` reads it at
 call time; `devcontainer.json`
 sets `GIT_ASKPASS`, `GIT_TERMINAL_PROMPT=0` and `GIT_SSH_COMMAND=/bin/false`.
 The remote is HTTPS.
+
+`gh` is installed (the `gh` extra) behind a rendered wrapper,
+`/usr/local/bin/gh`, which runs `/usr/bin/gh` with the same PAT as
+`GH_TOKEN` for that call only. It refuses `gh auth` (it can print the
+token) and `gh pr merge` (agents open PRs; jef merges). Hygiene, not a
+boundary: the real `gh` is reachable by path, which the global rules
+forbid.
 
 The PAT has **no Workflows permission**, so a push that changes
 `.github/workflows/` is refused. CI, docs-deploy and wheel-build changes are

@@ -1,5 +1,60 @@
 # changelog
 
+## 0.4.0 (2026-12-20)
+
+First release of numpy-flint since 0.3.4, ported to numpy 2.
+
+**Breaking**
+
+- numpy 1.x is no longer supported: numpy ≥ 2.0 is required to build and
+  to run.
+- Python ≥ 3.11 is required; 3.11, 3.12, 3.13 and 3.14 are supported, with
+  wheels for each.
+
+**Visible changes**
+
+- The type is now `flint.flint` (`repr(type(flint(1.5)))` is
+  `<class 'flint.flint'>`), and that is the name pickles record.
+- `hash()` of a flint is Python's float hash of its tracked value (NaN
+  hashes by identity). It is not consistent with `==`, which means the
+  intervals overlap; this is documented.
+
+**Fixes**
+
+- Casting flint arrays (`astype`, assignment into other dtypes) no longer
+  segfaults.
+- `byteswap()` on flint arrays no longer segfaults.
+- Flints and flint arrays pickle, with protocols 2–5, bit-identically.
+- `__getstate__` and `__reduce__` no longer leak memory.
+- Casts between flint and float16 now exist.
+- Out-of-range flint → integer casts give the same values and warnings as
+  numpy's float64 casts.
+
+**Distribution**
+
+- Wheels for CPython 3.11–3.14 on Linux x86_64 and aarch64, macOS x86_64
+  and arm64, and Windows AMD64 and x86, plus an sdist.
+
+## 2026-12-15
+
+Goal: goal-2026-12-15-bug-fixes.md (unsupervised run, Claude Code,
+`agent/2026-12-15-bug-fixes`; copy in `notes/goal-2026-12-15-bug-fixes.md`)
+
+- Fixed the four bugs the backlog held for 0.4.0, each test-first:
+  `__hash__` hashed a pointer and is now Python's float hash of the
+  tracked value (NaN by identity; not consistent with overlap equality, as
+  decided, and documented); `__getstate__`/`__reduce__` no longer leak, and
+  `__reduce__` returns the same working recipe as `__reduce_ex__`; flint ↔
+  float16 casts exist; out-of-range flint → integer casts are numpy's own
+  float64 casts instead of C undefined behaviour.
+- float16 and the integer casts delegate to numpy's float64 cast through
+  an array, since numpy's half rounding is in npymath (not linked) and
+  `PyArray_GetCastFunc` is gone in numpy 2. The integer UB was invisible on
+  x86-64/gcc; a UBSan build showed it before the fix and not after.
+- 472 tests (222 before) pass on Python 3.11–3.14 with the newest numpy 2
+  and on numpy 2.0.0, 0 warnings. Details in `notes/bug-fixes.md`. Version
+  unchanged (0.4.0 is jef's to release).
+
 ## 2026-12-15
 
 Finishes brief-2026-12-14-release-prep.md (pair session,
