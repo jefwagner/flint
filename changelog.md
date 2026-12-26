@@ -1,5 +1,26 @@
 # changelog
 
+## Unreleased
+
+Bug fixes. **C projects that include `flint.h` must be rebuilt** to get the
+fixes to `sin`, `cos`, `tan`, `power` and `atan2`, which are in that header.
+
+- `sin` finds a minimum that follows a maximum: `sin` of the interval from
+  0 to 5 left out -1. This went wrong for many intervals wider than pi.
+- `sin` and `cos` find every extremum for large arguments. Below about
+  -1.35e10 they missed some.
+- `sin`, `cos` and `tan` of an interval with an infinite bound give the
+  whole range, and of a single infinity NaN.
+- `tan` finds the pole in an interval barely wider than pi.
+- `**` finds the minimum or the pole at zero: [-1, 1] squared was [1, 1].
+- A negative base with an interval of exponents is always NaN. It wasn't if
+  both ends were integers.
+- `arctan2` is right when y ends at zero. The bounds could be the wrong way
+  round.
+- `flint(-2)**2` is 4, not NaN: `**` takes integers as exact, on either
+  side. `flint(-2)**2.0`, and integers with arrays, are still NaN.
+- Results of `**` with a plain integer can be narrower than before.
+
 ## 2026-12-26
 
 Brief: brief-2026-12-26-release-0.4.1.md (TDD session, then pair; Claude

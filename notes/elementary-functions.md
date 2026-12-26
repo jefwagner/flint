@@ -1,19 +1,45 @@
 # Do the elementary functions contain the exact result?
 
 Checked 2026-12-26 for 0.4.1, on flint's C code as of `1ced8e1`, where
-these functions are the same as in 0.4.0. They were checked, not fixed.
-In short:
+these functions are the same as in 0.4.0. **The logic bugs were fixed later
+that day** (not in 0.4.1); the accuracy was not. In short:
 
 - **Covered by the guarantee:** `+ - * /`, `sqrt` and `abs`. For `*` and
   `/` the operands need finite bounds (`backlog.md`).
-- **Approximate for now:** every other function. Some have logic bugs
-  (below), and all of them rely on the C math library being within 2 ULP
-  (1 ULP for the logarithms), which no platform promises.
+- **Approximate for now:** every other function. They rely on the C math
+  library being within 2 ULP (1 ULP for the logarithms), which no platform
+  promises.
 
-## Logic bugs
+## The logic now
 
-These don't depend on the math library, except where noted. Each has an
-`xfail` test in `tests/test_elementary.py` and an entry in `backlog.md`.
+- **`sin`, `cos`:** 2 pi wide or more gives [-1, 1]. Otherwise the slopes at
+  both ends say which extrema are inside: rising then falling is a maximum,
+  falling then rising a minimum, and the same slope twice is neither or
+  both, told apart by a width over pi. Nothing is reduced by a rounded
+  2 pi, so this holds for any finite argument.
+- **`tan`:** a rounded width at or above the double just below pi counts as
+  a pole. That can be too wide by an ULP of width, never too narrow.
+- **Infinite bounds** of `sin`, `cos` and `tan` give the whole range, and
+  NaN or a single infinity gives NaN.
+- **`power`:** a base containing zero gets the minimum of an even power or
+  the pole of a negative one. `[0, 0]` to a negative odd power is
+  [-inf, inf], like a division by zero. A negative base needs a single
+  integer exponent, otherwise the result is NaN; before, an exponent like
+  [2, 3] slipped through.
+- **`arctan2`:** one half plane is computed and the other mirrored. The
+  sign of a zero bound doesn't matter, except that y = [-0.0, -0.0] with a
+  negative x keeps -pi. The origin counts as angle 0, as in C, so y around
+  zero with x = [-1, 0] now gives [-pi, pi]; it gave the left half plane,
+  without 0.
+
+Checked with mpmath as under Method, on 12,000 random intervals each (6000
+boxes for `arctan2`), with arguments up to 1e300: no point outside the
+bounds. The same script finds the old `sin` and `arctan2` bugs at once.
+
+## Logic bugs, as they were in 0.4.1
+
+These don't depend on the math library, except where noted. Their tests are
+in `tests/test_elementary.py`.
 
 | Function | Example | Result | Should contain |
 |---|---|---|---|
@@ -53,9 +79,9 @@ and use the right bounds.
 
 Not containment bugs, but close by:
 
-- `flint(-2)**2` is NaN. The plain `2` is widened to an interval around 2,
-  and a negative base to a non-integer power is NaN.
-  `flint(-2)**flint(2)` works.
+- `flint(-2)**2` was NaN: the plain `2` was widened to an interval around 2,
+  and a negative base to a non-integer power is NaN. Fixed: integer operands
+  of `**` are exact. Floats and arrays still widen.
 - `np.array([flint(-2)])**2` raises TypeError on numpy 2.5.5: numpy turns
   it into `np.square`, which flint doesn't register.
 - When y spans zero and x is negative, `atan2` returns angles past +-pi, to
@@ -128,8 +154,7 @@ the user's system, not on the build.
 
 ## For a fix
 
-- The logic bugs can each be fixed in `flint.h` alone.
-- Accuracy needs a decision: a wider margin per function, sized from the
+- Accuracy still needs a decision: a wider margin per function, sized from the
   published worst cases (`power` on Windows would need about 100 ULP), or
   bundling a correctly rounded library such as CORE-MATH (not looked into).
 - jef-flint has the same open question for its Rust functions.
