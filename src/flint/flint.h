@@ -885,15 +885,23 @@ static inline flint flint_cos(flint f) {
 }
 
 static inline flint flint_tan(flint f) {
-    double ta = tan(f.a);
-    double tb = tan(f.b);
     flint _f;
-    if (ta > tb || (f.b-f.a) > FLINT_PI.a) {
-        _f.a = -INFINITY;
-        _f.b = INFINITY;
-    } else {
-        _f.a = nextafter(nextafter(ta, -INFINITY), -INFINITY);
-        _f.b = nextafter(nextafter(tb, INFINITY), INFINITY);
+    if (flint_no_angle(f)) {
+        double nan = NAN;
+        _f.a = nan; _f.b = nan; _f.v = nan;
+        return _f;
+    }
+    _f.a = -INFINITY;
+    _f.b = INFINITY;
+    // Rounded to nearest, so a width of pi or more never comes out below FLINT_PI.a
+    if (f.b-f.a < FLINT_PI.a) {
+        double ta = tan(f.a);
+        double tb = tan(f.b);
+        // Narrower than pi, tan only decreases across a pole
+        if (ta <= tb) {
+            _f.a = nextafter(nextafter(ta, -INFINITY), -INFINITY);
+            _f.b = nextafter(nextafter(tb, INFINITY), INFINITY);
+        }
     }
     _f.v = tan(f.v);
     return _f;

@@ -191,12 +191,40 @@ def test_wave_infinite_and_nan(name):
         assert math.isnan(r.a) and math.isnan(r.b) and math.isnan(r.v)
 
 
-@pytest.mark.xfail(strict=True, reason="tan misses a pole when the width "
-                                       "exceeds pi by less than its rounding")
 def test_tan_width_just_over_pi():
     # The exact width is pi + 1e-16, but b - a rounds to the double below pi
     r = make(-4.7125188515668235, -1.5709261979770301).tan()
     assert (r.a, r.b) == (-INF, INF)
+
+
+def check_tan(a, b):
+    r = make(a, b).tan()
+    if has_point(a, b, 1, 2):
+        assert (r.a, r.b) == (-INF, INF), (a, b)
+    elif b - a < math.pi - 1e-15:
+        assert (r.a, r.b) == (down2(math.tan(a)), up2(math.tan(b))), (a, b)
+
+
+def test_tan_random_intervals():
+    rng = random.Random(6)
+    for _ in range(SAMPLES):
+        a = rng.uniform(-50, 50)
+        check_tan(a, a + rng.uniform(0, rng.choice([1e-9, 1, 4, 100])))
+        # Widths within a few ULP of pi
+        check_tan(a, a + math.pi + rng.randint(-4, 4) * math.ulp(math.pi))
+        a = rng.choice([-1, 1]) * 10**rng.uniform(5, 17)
+        check_tan(a, a + rng.uniform(0, rng.choice([1e-3, 1, 4])))
+        a = rng.choice([-1, 1]) * 10**rng.uniform(17, 300)
+        check_tan(a, math.nextafter(a, INF))
+
+
+def test_tan_infinite_and_nan():
+    for a, b, v in HALF_INFINITE:
+        r = make(a, b, v).tan()
+        assert (r.a, r.b) == (-INF, INF)
+    for a, b, v in NO_VALUE:
+        r = make(a, b, v).tan()
+        assert math.isnan(r.a) and math.isnan(r.b) and math.isnan(r.v)
 
 
 @pytest.mark.xfail(strict=True, reason="power only looks at the bounds, and "
