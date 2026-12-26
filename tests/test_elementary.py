@@ -112,6 +112,17 @@ def down2(x):
 EXTREMA = {"sin": (1, 3), "cos": (0, 2)}
 
 
+def just_above(bound, x):
+    """At or above x, by 4 ULP at most. flint goes 2 ULP outward from the math
+    library's result, but the library can have two of them for one x: compilers
+    merge sin(x) and cos(x) into one call, sincos, which may round differently"""
+    return x <= bound <= up2(up2(x))
+
+
+def just_below(bound, x):
+    return just_above(-bound, -x)
+
+
 def library(name, x):
     """The function as flint computes it: its math library can differ from
     Python's by an ULP"""
@@ -120,18 +131,18 @@ def library(name, x):
 
 def check_wave(name, a, b):
     """The bounds are +-1 where an extremum is inside, and otherwise the
-    larger and smaller value at the ends, 2 ULP outward"""
+    larger and smaller value at the ends, rounded outward"""
     r = getattr(make(a, b), name)()
     ends = [library(name, x) for x in (a, b)]
     maximum, minimum = EXTREMA[name]
     if has_point(a, b, maximum, 4):
         assert r.b >= 1, (a, b)
     elif abs((b - a) - math.pi) > 1e-15:
-        assert r.b == up2(max(ends)), (a, b)
+        assert just_above(r.b, max(ends)), (a, b)
     if has_point(a, b, minimum, 4):
         assert r.a <= -1, (a, b)
     elif abs((b - a) - math.pi) > 1e-15:
-        assert r.a == down2(min(ends)), (a, b)
+        assert just_below(r.a, min(ends)), (a, b)
 
 
 @pytest.mark.parametrize("name", ["sin", "cos"])
@@ -208,7 +219,8 @@ def check_tan(a, b):
     if has_point(a, b, 1, 2):
         assert (r.a, r.b) == (-INF, INF), (a, b)
     elif b - a < math.pi - 1e-15:
-        assert (r.a, r.b) == (down2(math.tan(a)), up2(math.tan(b))), (a, b)
+        assert just_below(r.a, library("tan", a)), (a, b)
+        assert just_above(r.b, library("tan", b)), (a, b)
 
 
 def test_tan_random_intervals():
