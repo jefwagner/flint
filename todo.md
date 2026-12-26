@@ -4,9 +4,10 @@ Goal: numpy-flint 0.4.1, Part A of brief-2026-12-26-release-0.4.1.md.
 Branch `agent/2026-12-26-release-0.4.1` from `dev`. Never commit
 `notes/from-control/`.
 
-- [ ] 1. Delete `rust/` so that the crate lives only in jefwagner/jef-flint.
-  - `AGENTS.md`, `backlog.md` and `.gitignore` no longer describe a crate
-    here; `agentkit.toml`, `.devcontainer/` and `legacy/` are untouched.
+- [x] 1. Delete `rust/` so that the crate lives only in jefwagner/jef-flint.
+  - `AGENTS.md` and `backlog.md` no longer describe a crate here;
+    `agentkit.toml`, `.devcontainer/`, `legacy/` and `.gitignore` (whose
+    `**/target` still serves `legacy/flint-rs/`) are untouched.
   - The 472 tests still pass.
 - [ ] 2. Make `/`, `/=` and `*=` contain the exact result.
   - A divisor containing zero (inside, as a bound, or [0, 0]) gives bounds

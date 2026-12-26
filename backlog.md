@@ -19,7 +19,6 @@
 - `docs/c_ext.rst:15` shows downstream C projects building with
   `oldest-supported-numpy` and `numpy-flint>=0.3.3`; for numpy 2 it should
   be `numpy>=2.0` and `numpy-flint>=0.4.0` (found at the 0.4.0 release).
-- `rust/` moves to jef-flint (planned in control).
 - float64 → flint and float32 → flint casts warn "overflow encountered in
   cast" at the type's maximum (`nextafter(max, inf)` sets the overflow
   flag); `flint(1.797e308)` and float16 → flint don't
