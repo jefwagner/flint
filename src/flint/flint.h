@@ -809,31 +809,56 @@ static inline flint flint_erfc(flint f) {
 }
 
 
-static inline flint flint_sin(flint f) {
-    int n = (int) floor(f.a/FLINT_2PI.a);
-    double da = f.a-n*FLINT_2PI.a;
-    double db = f.b-n*FLINT_2PI.a;
-    double sa = sin(f.a);
-    double sb = sin(f.b);
+/**
+ * True if a periodic function has no value anywhere on the interval: a NaN, or both
+ * bounds at the same infinity
+ */
+static inline int flint_no_angle(flint f) {
+    return isnan(f.a) || isnan(f.b) || isnan(f.v) || (f.a == f.b && isinf(f.a));
+}
+
+/**
+ * Bounds of ``sin`` or ``cos`` over an interval, from the values and the slopes at its
+ * ends. The slopes tell which extrema are inside without reducing the argument by a
+ * rounded 2 pi, which would drift for large arguments: the math library reduces the
+ * ends itself.
+ *
+ * The caller has made sure that the interval is narrower than 2 pi. Then
+ *
+ * - rising at a and falling at b: there is a maximum inside, and no minimum,
+ * - falling at a and rising at b: there is a minimum inside, and no maximum,
+ * - the same direction at both: there are either no extrema inside, and the interval is
+ *   narrower than pi, or one of each, and it is wider than pi.
+ */
+static inline flint flint_wave_bounds(flint f, double fa, double fb,
+                                      int rising_a, int rising_b) {
     flint _f;
-    _f.a = nextafter(nextafter((sa<sb?sa:sb), -INFINITY), -INFINITY);
-    _f.b = nextafter(nextafter((sa>sb?sa:sb), INFINITY), INFINITY);
-    if (da <= FLINT_PI_2.a && db > FLINT_PI_2.a) {
+    int both = (rising_a == rising_b) && (f.b-f.a >= FLINT_PI.a);
+    _f.a = nextafter(nextafter((fa<fb?fa:fb), -INFINITY), -INFINITY);
+    _f.b = nextafter(nextafter((fa>fb?fa:fb), INFINITY), INFINITY);
+    if (both || (rising_a && !rising_b)) {
         _f.b = 1.0;
-    } else if (da <= 3*FLINT_PI_2.a) {
-        if (db > 3*FLINT_PI_2.a) {
-            _f.a = -1.0;
-        }
-        if (db > 5*FLINT_PI_2.a) {
-            _f.b = 1.0;
-        }
+    }
+    if (both || (!rising_a && rising_b)) {
+        _f.a = -1.0;
+    }
+    _f.v = f.v;
+    return _f;
+}
+
+static inline flint flint_sin(flint f) {
+    flint _f;
+    if (flint_no_angle(f)) {
+        double nan = NAN;
+        _f.a = nan; _f.b = nan; _f.v = nan;
+        return _f;
+    }
+    // Rounded to nearest, so a width of 2 pi or more never comes out below FLINT_2PI.a
+    if (f.b-f.a >= FLINT_2PI.a) {
+        _f.a = -1.0;
+        _f.b = 1.0;
     } else {
-        if (db > 5*FLINT_PI_2.a) {
-            _f.b = 1.0;
-        }
-        if (db > 7*FLINT_PI_2.a) {
-            _f.a = -1.0;
-        }
+        _f = flint_wave_bounds(f, sin(f.a), sin(f.b), cos(f.a) > 0, cos(f.b) > 0);
     }
     _f.v = sin(f.v);
     return _f;

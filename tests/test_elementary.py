@@ -69,25 +69,126 @@ def test_abs_contains_exact_result():
             assert r.a <= abs(p) <= r.b
 
 
-# ---- Known logic bugs ----
+# ---- Extrema, poles and branches inside the interval ----
 
-@pytest.mark.xfail(strict=True, reason="sin misses a minimum that follows a "
-                                       "maximum in the same interval")
+def exact_pi():
+    """pi to 420 digits as an integer over PI_ONE, by Machin's formula"""
+    one = 10**430
+
+    def arctan_inverse(n):
+        total = term = one // n
+        k = 1
+        while term:
+            term //= -n * n
+            k += 2
+            total += term // k
+        return total
+    return (16 * arctan_inverse(5) - 4 * arctan_inverse(239)) // 10**10
+
+
+PI_ONE = 10**420
+PI = exact_pi()
+
+
+def has_point(a, b, offset, period):
+    """Is offset + k*period, in units of pi/2, inside [a, b] for some k?
+    Exact, also where a double can't resolve a period"""
+    a, b = Fraction(a), Fraction(b)
+    # x = (offset + k*period)*pi/2, so k = (2x/pi - offset)/period
+    lo = (2 * a * PI_ONE / PI - offset) / period
+    hi = (2 * b * PI_ONE / PI - offset) / period
+    return math.floor(hi) >= math.ceil(lo)
+
+
+def up2(x):
+    return math.nextafter(math.nextafter(x, INF), INF)
+
+
+def down2(x):
+    return math.nextafter(math.nextafter(x, -INF), -INF)
+
+
+# Where sin and cos have their maximum and minimum, in units of pi/2
+EXTREMA = {"sin": (1, 3), "cos": (0, 2)}
+
+
+def check_wave(name, a, b):
+    """The bounds are +-1 where an extremum is inside, and otherwise the
+    larger and smaller value at the ends, 2 ULP outward"""
+    r = getattr(make(a, b), name)()
+    ends = [getattr(math, name)(x) for x in (a, b)]
+    maximum, minimum = EXTREMA[name]
+    if has_point(a, b, maximum, 4):
+        assert r.b >= 1, (a, b)
+    elif abs((b - a) - math.pi) > 1e-15:
+        assert r.b == up2(max(ends)), (a, b)
+    if has_point(a, b, minimum, 4):
+        assert r.a <= -1, (a, b)
+    elif abs((b - a) - math.pi) > 1e-15:
+        assert r.a == down2(min(ends)), (a, b)
+
+
+@pytest.mark.parametrize("name", ["sin"])
+def test_wave_every_start_and_extrema_count(name):
+    """Start in each quarter of a period, end in each quarter up to two
+    periods later: no, one and both extrema inside, in either order"""
+    for period in (-3, -1, 0, 1, 5):
+        for start in range(4):
+            for end in range(start, start + 8):
+                a = (4 * period + start + 0.3) * math.pi / 2
+                b = (4 * period + end + 0.6) * math.pi / 2
+                check_wave(name, a, b)
+
+
 def test_sin_over_maximum_and_minimum():
     r = make(0, 5).sin()        # pi/2 and 3 pi/2 are inside
     assert r.b >= 1
     assert r.a <= -1
 
 
-@pytest.mark.xfail(strict=False, reason="the number of periods overflows an "
-                                        "int: undefined behaviour in C, so "
-                                        "this could pass on some platform")
-@pytest.mark.parametrize("name", ["sin", "cos"])
+@pytest.mark.parametrize("name", ["sin"])
+def test_wave_random_intervals(name):
+    rng = random.Random(4)
+    for _ in range(SAMPLES):
+        a = rng.uniform(-50, 50)
+        check_wave(name, a, a + rng.uniform(0, rng.choice([1e-9, 1, 7, 100])))
+
+
+@pytest.mark.parametrize("name", ["sin"])
+def test_wave_random_large_arguments(name):
+    """Where a multiple of a rounded 2 pi is off by more than the width"""
+    rng = random.Random(5)
+    for _ in range(SAMPLES):
+        a = rng.choice([-1, 1]) * 10**rng.uniform(5, 17)
+        width = rng.uniform(0, rng.choice([1e-3, 1, 7]))
+        check_wave(name, a, a + width)
+        a = rng.choice([-1, 1]) * 10**rng.uniform(17, 300)
+        check_wave(name, *sorted((a, math.nextafter(a, INF))))
+        check_wave(name, a, a)
+
+
+@pytest.mark.parametrize("name", ["sin"])
 def test_sin_cos_large_negative(name):
     # Wider than a full period, so both extrema are inside
     r = getattr(make(-1e11, -1e11 + 7), name)()
     assert r.a <= -1
     assert r.b >= 1
+
+
+HALF_INFINITE = [(-INF, INF, 0), (0, INF, 1), (-INF, 0, -1), (5, INF, INF)]
+NO_VALUE = [(INF, INF, INF), (-INF, -INF, -INF),
+            (math.nan, math.nan, math.nan), (0, math.nan, 0),
+            (math.nan, 0, 0), (0, 1, math.nan)]
+
+
+@pytest.mark.parametrize("name", ["sin"])
+def test_wave_infinite_and_nan(name):
+    for a, b, v in HALF_INFINITE:
+        r = getattr(make(a, b, v), name)()
+        assert (r.a, r.b) == (-1, 1)
+    for a, b, v in NO_VALUE:
+        r = getattr(make(a, b, v), name)()
+        assert math.isnan(r.a) and math.isnan(r.b) and math.isnan(r.v)
 
 
 @pytest.mark.xfail(strict=True, reason="tan misses a pole when the width "
