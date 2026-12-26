@@ -11,6 +11,7 @@ because 'why not?'
 # Copyright (c) 2023, Jef Wagner <jefwagner@gmail.com>
 # SPDX-License-Identifier: MIT
 
+import glob
 import os
 import shutil
 import struct
@@ -27,8 +28,11 @@ import numpy as np
 CORE_MATH = 'vendor/core-math'
 USE_CORE_MATH = (struct.calcsize('P') == 8
                  and os.environ.get('FLINT_SYSTEM_MATH') != '1')
-core_math_sources = [f'{CORE_MATH}/{name}{variant}.c'
-                     for name in ('pow', 'sin', 'cos', 'cbrt')
+core_math_functions = (
+    'pow hypot atan2 cbrt exp exp2 expm1 log log2 log10 log1p sin cos tan '
+    'asin acos atan sinh cosh tanh asinh acosh atanh').split()
+core_math_sources = [f'{CORE_MATH}/{name}/{name}{variant}.c'
+                     for name in core_math_functions
                      for variant in ('', '_fma')]
 # MSVC can't compile CORE-MATH, so on Windows clang-cl does
 USE_CLANG_CL = USE_CORE_MATH and sys.platform == 'win32'
@@ -88,12 +92,10 @@ extension = Extension(
 if USE_CORE_MATH:
     extension.define_macros.append(('FLINT_CORE_MATH', '1'))
     extension.include_dirs.append(CORE_MATH)
-    extension.depends += [f'{CORE_MATH}/{name}' for name in (
-        'flint_core_math.h', 'fma_begin.h', 'fma_end.h', 'pow.h', 'dint.h',
-        'qint.h')]
-    if USE_CLANG_CL:
-        extension.depends += core_math_sources
-    else:
+    # The headers, and the sources too: the _fma.c files include the others
+    extension.depends += sorted(glob.glob(f'{CORE_MATH}/**/*.[ch]',
+                                          recursive=True))
+    if not USE_CLANG_CL:
         extension.sources += core_math_sources
         # Fused operations that aren't in the source would change the results
         extension.extra_compile_args.append('-ffp-contract=off')

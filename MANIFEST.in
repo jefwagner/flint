@@ -9,4 +9,4 @@ include pyproject.toml
 include setup.py
 include tests/*
 include vendor/core-math/LICENSE
-prune trial
+prune vendor/core-math/tools

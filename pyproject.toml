@@ -36,7 +36,8 @@ version = {attr = "flint.__version__"}
 # (not the free-threaded cp3XXt builds).
 build = "cp311-* cp312-* cp313-* cp314-*"
 # build = "cp312-win_amd64" # for quick local testing
-skip =  "pp*"
+# No 32-bit Windows: CORE-MATH needs 128-bit integers
+skip = ["pp*", "*-win32"]
 # Test the wheels
 test-requires = "pytest"
 test-command = "pytest {project} -v --log-level=DEBUG"
