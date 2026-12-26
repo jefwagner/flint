@@ -45,8 +45,10 @@
 - `sin`'s missing check had full line coverage: a coverage report can't
   show code that isn't there. The new tests compare with exactly located
   extrema instead.
-- `cos` also went wrong for large positive arguments, not only below
-  -1.35e10, because multiples of a rounded 2 pi drift.
+- `cos` could also miss an extremum at a large positive argument, because
+  multiples of a rounded 2 pi drift, but only one right at the end of the
+  interval, and by very little: near 9e8 an upper bound came out 6e-16
+  below 1.
 
 ## Test results
 
