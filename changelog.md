@@ -1,6 +1,46 @@
 # changelog
 
-## 0.4.2 (2026-12-27)
+## 0.5.0 (2026-12-26)
+
+**Every math function is now guaranteed to contain the exact result**, not
+only `+ - * /`, `sqrt` and `abs`.
+
+- The math functions and `**` come from CORE-MATH, a correctly rounded math
+  library that is part of the package, instead of the system's. The bounds
+  are 1 ULP from the rounded result; most functions had 2. Results are the
+  same on every platform.
+- This fixes intervals that left out the exact value, such as those of
+  `cbrt`, `log10` and `tanh` on Linux, `**` on Windows, and `sin` of huge
+  arguments.
+- Speed, on CPUs with FMA instructions: about half of the functions are
+  faster, the slowest take 1.4 times as long. On older CPUs most take up to
+  3 times as long; on Windows, `tan`, `log10`, `cos`, `log` and `**` take 4
+  to 5.3 times.
+- **No wheels for 32-bit Windows any more.** A 32-bit build from source
+  works, with the system's math library, and is approximate as before.
+- Building from source on Windows needs Clang.
+- C programs that include `flint.h` don't change: they use the C library.
+
+## 2026-12-26 (0.4.2)
+
+An unsupervised run (`agent/2026-12-26-elementary-logic`), then pair; Claude
+Code.
+
+- Fixed the logic bugs in `sin`, `cos`, `tan`, `**` and `arctan2`. The one
+  in `sin` had been there since 2023: the tests covered every line, but the
+  missing case had no line to cover
+  (`notes/unsupervised-2026-12-26-elementary-logic.md`).
+- Released numpy-flint 0.4.2 (entry below) and checked it from PyPI: wheels
+  on 3.11 and 3.14, the sdist on 3.12, 792 tests passing on each
+  (`notes/release-0.4.2.md`).
+- Tried CORE-MATH, a correctly rounded math library, for `**`, `sin`, `cos`
+  and `cbrt` (branch `agent/core-math-trial`, not merged). It works on Linux
+  and Windows, gives the same bits on both, and takes at most about twice
+  the time on CPUs with FMA instructions.
+- Decided by jef: the next release is 0.5.0, a minor bump, with CORE-MATH
+  for all the math functions, so that they can be guaranteed.
+
+## 0.4.2 (2026-12-26)
 
 Bug fixes. **C projects that include `flint.h` must be rebuilt against
 0.4.2** to get the fixes to `sin`, `cos`, `tan`, `power` and `atan2`, which

@@ -14,6 +14,17 @@ extern "C" {
 #include <math.h>
 #include <stdio.h>
 
+// The math library. The numpy extension defines both of these before it includes this
+// file, to use CORE-MATH, which rounds correctly. Everyone else gets the C library.
+//
+// FLINT_MATH(name) is the function to call for sin, exp, ...
+// FLINT_MATH_ULP is how far its results can be from the exact ones, in ULP: 1 or 2. The
+// logarithms always get 1.
+#ifndef FLINT_MATH
+#define FLINT_MATH(name) name
+#define FLINT_MATH_ULP 2
+#endif
+
 // Get the max of 4 inputs
 static inline double max4( double a, double b, double c, double d) {
     a = a>b?a:b;
@@ -549,9 +560,11 @@ static inline void flint_inplace_divide_scalar(flint* f, double s) {
  *
  * .. caution::
  *
- *     Only ``sqrt`` and ``absolute`` are guaranteed to contain the exact result. The
- *     other functions are approximate for now: the math library can be off by more than
- *     the 2 ULP (1 ULP for the logarithms) allowed for here.
+ *     In a C program that includes this file, only ``sqrt`` and ``absolute`` are
+ *     guaranteed to contain the exact result. The other functions are approximate: the C
+ *     math library can be off by more than the 2 ULP (1 ULP for the logarithms) allowed
+ *     for here. The python package uses a correctly rounded math library instead, and
+ *     there all of them are guaranteed, with a margin of 1 ULP.
  *
  * Now lets discuss a naive implementation of the math functions for a flint object. If
  * the function is monotonic,
@@ -646,14 +659,34 @@ static inline void flint_inplace_divide_scalar(flint* f, double s) {
 
 
 /**
+ * A lower or upper bound for the exact result, from the math library's. If that is
+ * correctly rounded, the exact result is less than 1 ULP away.
+ */
+static inline double flint_math_down(double x) {
+    x = nextafter(x, -INFINITY);
+#if FLINT_MATH_ULP > 1
+    x = nextafter(x, -INFINITY);
+#endif
+    return x;
+}
+
+static inline double flint_math_up(double x) {
+    x = nextafter(x, INFINITY);
+#if FLINT_MATH_ULP > 1
+    x = nextafter(x, INFINITY);
+#endif
+    return x;
+}
+
+/**
  * .. _foo:
  */
 #define FLINT_MONOTONIC(fname) \
 static inline flint flint_##fname(flint f) { \
     flint _f = { \
-        nextafter(nextafter(fname(f.a), -INFINITY), -INFINITY), \
-        nextafter(nextafter(fname(f.b), INFINITY), INFINITY), \
-        fname(f.v) \
+        flint_math_down(FLINT_MATH(fname)(f.a)), \
+        flint_math_up(FLINT_MATH(fname)(f.b)), \
+        FLINT_MATH(fname)(f.v) \
     }; \
     return _f; \
 }
@@ -672,11 +705,11 @@ static inline flint flint_power(flint f1, flint f2) {
     // A lower bound of -0.0 would put the pole on the wrong side
     double a = (f1.a == 0) ? 0.0 : f1.a;
     double b = f1.b;
-    double aa = pow(a, f2.a);
-    double ab = pow(a, f2.b);
-    double ba = pow(b, f2.a);
-    double bb = pow(b, f2.b);
-    double v = pow(f1.v, f2.v);
+    double aa = FLINT_MATH(pow)(a, f2.a);
+    double ab = FLINT_MATH(pow)(a, f2.b);
+    double ba = FLINT_MATH(pow)(b, f2.a);
+    double bb = FLINT_MATH(pow)(b, f2.b);
+    double v = FLINT_MATH(pow)(f1.v, f2.v);
     flint ret = {0.0, 0.0, 0.0};
     if (isnan(aa) || isnan(ab) || isnan(ba) || isnan(bb) || isnan(v) ||
         (a < 0 && !is_integer)) {
@@ -684,8 +717,8 @@ static inline flint flint_power(flint f1, flint f2) {
         ret.a = v; ret.b = v; ret.v = v;
         return ret;
     }
-    ret.a = nextafter(nextafter(min4(aa,ab,ba,bb),-INFINITY),-INFINITY);
-    ret.b = nextafter(nextafter(max4(aa,ab,ba,bb),INFINITY),INFINITY);
+    ret.a = flint_math_down(min4(aa,ab,ba,bb));
+    ret.b = flint_math_up(max4(aa,ab,ba,bb));
     ret.v = v;
     if (is_integer && a <= 0 && b >= 0) {
         if (n > 0 && is_even) {
@@ -700,7 +733,7 @@ static inline flint flint_power(flint f1, flint f2) {
             if (b > 0 || a == 0) {
                 ret.b = INFINITY;
             } else {
-                ret.b = nextafter(nextafter(aa,INFINITY),INFINITY);
+                ret.b = flint_math_up(aa);
             }
         }
     }
@@ -773,11 +806,11 @@ static inline flint flint_hypot(flint f1, flint f2) {
         f2a = f2.a;
         f2b = f2.b;
     }
-    a = hypot(f1a, f2a);
+    a = FLINT_MATH(hypot)(f1a, f2a);
     // don't shift down if it's already zero
-    a = (a==0)?0:nextafter(nextafter(a,-INFINITY),-INFINITY);
-    b = nextafter(nextafter(hypot(f1b, f2b), INFINITY), INFINITY);
-    v = hypot(f1.v, f2.v);
+    a = (a==0)?0:flint_math_down(a);
+    b = flint_math_up(FLINT_MATH(hypot)(f1b, f2b));
+    v = FLINT_MATH(hypot)(f1.v, f2.v);
     flint _f = {a, b, v};
     return _f;
 }
@@ -796,12 +829,12 @@ static inline flint flint_##log(flint f) { \
         _f.a = nan; _f.b = nan; _f.v = nan; \
     } else if (f.a < min) { \
         _f.a = -INFINITY; \
-        _f.b = nextafter(log(f.b), INFINITY); \
-        _f.v = (f.v > min) ? log(f.v) : -INFINITY; \
+        _f.b = nextafter(FLINT_MATH(log)(f.b), INFINITY); \
+        _f.v = (f.v > min) ? FLINT_MATH(log)(f.v) : -INFINITY; \
     } else { \
-        _f.a = nextafter(log(f.a), -INFINITY); \
-        _f.b = nextafter(log(f.b), INFINITY); \
-        _f.v = log(f.v); \
+        _f.a = nextafter(FLINT_MATH(log)(f.a), -INFINITY); \
+        _f.b = nextafter(FLINT_MATH(log)(f.b), INFINITY); \
+        _f.v = FLINT_MATH(log)(f.v); \
     } \
     return _f; \
 }
@@ -814,7 +847,16 @@ FLINT_LOGFUNC(log2, 0.0)
 
 FLINT_LOGFUNC(log1p, -1.0)
 
-FLINT_MONOTONIC(erf)
+// Always the C library's functions: CORE-MATH has them, but they aren't in the Python
+// package
+static inline flint flint_erf(flint f) {
+    flint _f = {
+        nextafter(nextafter(erf(f.a), -INFINITY), -INFINITY),
+        nextafter(nextafter(erf(f.b), INFINITY), INFINITY),
+        erf(f.v)
+    };
+    return _f;
+}
 
 static inline flint flint_erfc(flint f) {
     flint _f = {
@@ -851,8 +893,8 @@ static inline flint flint_wave_bounds(flint f, double fa, double fb,
                                       int rising_a, int rising_b) {
     flint _f;
     int both = (rising_a == rising_b) && (f.b-f.a >= FLINT_PI.a);
-    _f.a = nextafter(nextafter((fa<fb?fa:fb), -INFINITY), -INFINITY);
-    _f.b = nextafter(nextafter((fa>fb?fa:fb), INFINITY), INFINITY);
+    _f.a = flint_math_down(fa<fb?fa:fb);
+    _f.b = flint_math_up(fa>fb?fa:fb);
     if (both || (rising_a && !rising_b)) {
         _f.b = 1.0;
     }
@@ -875,9 +917,9 @@ static inline flint flint_sin(flint f) {
         _f.a = -1.0;
         _f.b = 1.0;
     } else {
-        _f = flint_wave_bounds(f, sin(f.a), sin(f.b), cos(f.a) > 0, cos(f.b) > 0);
+        _f = flint_wave_bounds(f, FLINT_MATH(sin)(f.a), FLINT_MATH(sin)(f.b), FLINT_MATH(cos)(f.a) > 0, FLINT_MATH(cos)(f.b) > 0);
     }
-    _f.v = sin(f.v);
+    _f.v = FLINT_MATH(sin)(f.v);
     return _f;
 }
 
@@ -895,9 +937,9 @@ static inline flint flint_cos(flint f) {
     } else {
         // The slope is -sin, which is 0 only at 0, a maximum: falling after it (a) and
         // rising before it (b)
-        _f = flint_wave_bounds(f, cos(f.a), cos(f.b), sin(f.a) < 0, sin(f.b) <= 0);
+        _f = flint_wave_bounds(f, FLINT_MATH(cos)(f.a), FLINT_MATH(cos)(f.b), FLINT_MATH(sin)(f.a) < 0, FLINT_MATH(sin)(f.b) <= 0);
     }
-    _f.v = cos(f.v);
+    _f.v = FLINT_MATH(cos)(f.v);
     return _f;
 }
 
@@ -912,15 +954,15 @@ static inline flint flint_tan(flint f) {
     _f.b = INFINITY;
     // Rounded to nearest, so a width of pi or more never comes out below FLINT_PI.a
     if (f.b-f.a < FLINT_PI.a) {
-        double ta = tan(f.a);
-        double tb = tan(f.b);
+        double ta = FLINT_MATH(tan)(f.a);
+        double tb = FLINT_MATH(tan)(f.b);
         // Narrower than pi, tan only decreases across a pole
         if (ta <= tb) {
-            _f.a = nextafter(nextafter(ta, -INFINITY), -INFINITY);
-            _f.b = nextafter(nextafter(tb, INFINITY), INFINITY);
+            _f.a = flint_math_down(ta);
+            _f.b = flint_math_up(tb);
         }
     }
-    _f.v = tan(f.v);
+    _f.v = FLINT_MATH(tan)(f.v);
     return _f;
 }
 
@@ -933,19 +975,19 @@ static inline flint flint_asin(flint f) {
         if (f.a < -1.0) {
             _f.a = -FLINT_PI_2.b;
         } else {
-            _f.a = nextafter(nextafter(asin(f.a), -INFINITY), -INFINITY);
+            _f.a = flint_math_down(FLINT_MATH(asin)(f.a));
         }
         if (f.b > 1.0) {
             _f.b = FLINT_PI_2.b;
         } else {
-            _f.b = nextafter(nextafter(asin(f.b), INFINITY), INFINITY);
+            _f.b = flint_math_up(FLINT_MATH(asin)(f.b));
         }
         if (f.v < -1.0) {
             _f.v = -FLINT_PI_2.v;
         } else if (f.v > 1.0) {
             _f.v = FLINT_PI_2.v;
         } else {
-            _f.v = asin(f.v);
+            _f.v = FLINT_MATH(asin)(f.v);
         }
     }
     return _f;
@@ -960,19 +1002,19 @@ static inline flint flint_acos(flint f) {
         if (f.a < -1.0) {
             _f.b = FLINT_PI.b;
         } else {
-            _f.b = nextafter(nextafter(acos(f.a), INFINITY), INFINITY);
+            _f.b = flint_math_up(FLINT_MATH(acos)(f.a));
         }
         if (f.b > 1.0) {
             _f.a = 0.0;
         } else {
-            _f.a = nextafter(nextafter(acos(f.b), -INFINITY), -INFINITY);
+            _f.a = flint_math_down(FLINT_MATH(acos)(f.b));
         }
         if (f.v < -1.0) {
             _f.v = FLINT_PI.v;
         } else if (f.v > 1.0) {
             _f.v = 0;
         } else {
-            _f.v = acos(f.v);
+            _f.v = FLINT_MATH(acos)(f.v);
         }
     }
     return _f;
@@ -989,8 +1031,8 @@ FLINT_MONOTONIC(atan)
 static inline flint flint_atan2_upper(double ya, double yb, double xa, double xb) {
     flint _f;
     int origin = (ya == 0 && xa <= 0 && xb >= 0);
-    _f.a = origin ? 0.0 : atan2(xb > 0 ? ya : yb, xb);
-    _f.b = atan2(xa < 0 ? ya : yb, xa);
+    _f.a = origin ? 0.0 : FLINT_MATH(atan2)(xb > 0 ? ya : yb, xb);
+    _f.b = FLINT_MATH(atan2)(xa < 0 ? ya : yb, xa);
     _f.v = 0.0;
     return _f;
 }
@@ -1001,6 +1043,7 @@ static inline flint flint_atan2_upper(double ya, double yb, double xa, double xb
  */
 static inline flint flint_atan2(flint fy, flint fx) {
     flint _f;
+    int shifted_a = 0, shifted_b = 0;
     // Adding 0.0 turns -0.0 into 0.0, so that a bound at zero doesn't pick the branch
     double ya = fy.a + 0.0;
     double yb = fy.b + 0.0;
@@ -1022,43 +1065,48 @@ static inline flint flint_atan2(flint fy, flint fx) {
         _f = flint_atan2_upper(ya, yb, xa, xb);
     } else if (xa > 0) {
         // along positive x axis
-        _f.a = atan2(ya, xa);
-        _f.b = atan2(yb, xa);
+        _f.a = FLINT_MATH(atan2)(ya, xa);
+        _f.b = FLINT_MATH(atan2)(yb, xa);
     } else if (xb >= 0) {
         // around the origin
         _f.a = -FLINT_PI.a;
         _f.b = FLINT_PI.a;
     } else {
         // has the branch line
-        _f.a = atan2(yb, xb); // always between pi/2 and pi
-        _f.b = atan2(ya, xb); // always between -pi and -pi/2
+        _f.a = FLINT_MATH(atan2)(yb, xb); // always between pi/2 and pi
+        _f.b = FLINT_MATH(atan2)(ya, xb); // always between -pi and -pi/2
         if (fy.v > 0) {
             // on positive branch
             _f.b += FLINT_2PI.a; // move to positive branch
+            shifted_b = 1;
         } else {
             // on negative branch
             _f.a -= FLINT_2PI.a; // move to negative branch
+            shifted_a = 1;
         }
     }
-    _f.a = nextafter(nextafter(_f.a, -INFINITY), -INFINITY);
-    _f.b = nextafter(nextafter(_f.b, INFINITY), INFINITY);
-    _f.v = atan2(fy.v, fx.v);
+    // A shifted angle always gets 2 ULP: 2 pi is rounded, and so is the sum
+    _f.a = shifted_a ? nextafter(nextafter(_f.a, -INFINITY), -INFINITY)
+                     : flint_math_down(_f.a);
+    _f.b = shifted_b ? nextafter(nextafter(_f.b, INFINITY), INFINITY)
+                     : flint_math_up(_f.b);
+    _f.v = FLINT_MATH(atan2)(fy.v, fx.v);
     return _f;
 }
 
 FLINT_MONOTONIC(sinh)
 
 static inline flint flint_cosh(flint f) {
-    double a = cosh(f.a);
-    double b = cosh(f.b);
+    double a = FLINT_MATH(cosh)(f.a);
+    double b = FLINT_MATH(cosh)(f.b);
     flint _f;
     if (f.a > 0.0 || f.b < 0) {
-        _f.a = nextafter(nextafter(a<b?a:b, -INFINITY), -INFINITY);
+        _f.a = flint_math_down(a<b?a:b);
     } else { // interval spans 0
         _f.a = 1.0; // 1 is the new lower bound
     }
-    _f.b = nextafter(nextafter(a>b?a:b, INFINITY), INFINITY);
-    _f.v = cosh(f.v);
+    _f.b = flint_math_up(a>b?a:b);
+    _f.v = FLINT_MATH(cosh)(f.v);
     return _f;
 }
 
@@ -1073,12 +1121,12 @@ static inline flint flint_acosh(flint f) {
         _f.a = nan; _f.b = nan; _f.v = nan;
     } else if (f.a < 1.0) {
         _f.a = 0.0;
-        _f.b = nextafter(nextafter(acosh(f.b), INFINITY), INFINITY);
-        _f.v = (f.v > 1.0) ? acosh(f.v) : 0.0;
+        _f.b = flint_math_up(FLINT_MATH(acosh)(f.b));
+        _f.v = (f.v > 1.0) ? FLINT_MATH(acosh)(f.v) : 0.0;
     } else {
-        _f.a = nextafter(nextafter(acosh(f.a), -INFINITY), -INFINITY);
-        _f.b = nextafter(nextafter(acosh(f.b), INFINITY), INFINITY);
-        _f.v = acosh(f.v);
+        _f.a = flint_math_down(FLINT_MATH(acosh)(f.a));
+        _f.b = flint_math_up(FLINT_MATH(acosh)(f.b));
+        _f.v = FLINT_MATH(acosh)(f.v);
     }
     return _f;
 }
@@ -1092,19 +1140,19 @@ static inline flint flint_atanh(flint f) {
         if (f.a < -1.0) {
             _f.a = -INFINITY;
         } else {
-            _f.a = nextafter(nextafter(atanh(f.a), -INFINITY), -INFINITY);
+            _f.a = flint_math_down(FLINT_MATH(atanh)(f.a));
         }
         if (f.b > 1.0) {
             _f.b = INFINITY;
         } else {
-            _f.b = nextafter(nextafter(atanh(f.b), INFINITY), INFINITY);
+            _f.b = flint_math_up(FLINT_MATH(atanh)(f.b));
         }
         if (f.v < -1.0) {
             _f.v = -INFINITY;
         } else if (f.v > 1.0) {
             _f.v = INFINITY;
         } else {
-            _f.v = atanh(f.v);
+            _f.v = FLINT_MATH(atanh)(f.v);
         }
     }
     return _f;

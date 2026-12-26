@@ -8,3 +8,5 @@ include LICENSE
 include pyproject.toml
 include setup.py
 include tests/*
+include vendor/core-math/LICENSE
+prune vendor/core-math/tools
