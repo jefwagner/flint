@@ -1,6 +1,6 @@
 # changelog
 
-## 0.5.0 (unreleased)
+## 0.5.0 (2026-12-26)
 
 **Every math function is now guaranteed to contain the exact result**, not
 only `+ - * /`, `sqrt` and `abs`.
@@ -13,7 +13,9 @@ only `+ - * /`, `sqrt` and `abs`.
   `cbrt`, `log10` and `tanh` on Linux, `**` on Windows, and `sin` of huge
   arguments.
 - Speed, on CPUs with FMA instructions: about half of the functions are
-  faster, the slowest take 1.4 times as long. Older CPUs: up to 3 times.
+  faster, the slowest take 1.4 times as long. On older CPUs most take up to
+  3 times as long; on Windows, `tan`, `log10`, `cos`, `log` and `**` take 4
+  to 5.3 times.
 - **No wheels for 32-bit Windows any more.** A 32-bit build from source
   works, with the system's math library, and is approximate as before.
 - Building from source on Windows needs Clang.
