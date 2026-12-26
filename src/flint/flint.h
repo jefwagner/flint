@@ -865,26 +865,20 @@ static inline flint flint_sin(flint f) {
 }
 
 static inline flint flint_cos(flint f) {
-    int n = (int) floor(f.a/FLINT_2PI.a);
-    double da = f.a-n*FLINT_2PI.a;
-    double db = f.b-n*FLINT_2PI.a;
-    double ca = cos(f.a);
-    double cb = cos(f.b);
     flint _f;
-    _f.a = nextafter(nextafter((ca<cb?ca:cb), -INFINITY), -INFINITY);
-    _f.b = nextafter(nextafter((ca>cb?ca:cb), INFINITY), INFINITY);
-    if (da <= FLINT_PI.a && db > FLINT_PI.a) {
+    if (flint_no_angle(f)) {
+        double nan = NAN;
+        _f.a = nan; _f.b = nan; _f.v = nan;
+        return _f;
+    }
+    // Rounded to nearest, so a width of 2 pi or more never comes out below FLINT_2PI.a
+    if (f.b-f.a >= FLINT_2PI.a) {
         _f.a = -1.0;
-        if (db > FLINT_2PI.a) {
-            _f.b = 1.0;
-        }
+        _f.b = 1.0;
     } else {
-        if (db > FLINT_2PI.a) {
-            _f.b = 1.0;
-        }
-        if (db > 3*FLINT_PI.a) {
-            _f.a = -1.0;
-        }
+        // The slope is -sin, which is 0 only at 0, a maximum: falling after it (a) and
+        // rising before it (b)
+        _f = flint_wave_bounds(f, cos(f.a), cos(f.b), sin(f.a) < 0, sin(f.b) <= 0);
     }
     _f.v = cos(f.v);
     return _f;

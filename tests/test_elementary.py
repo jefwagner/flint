@@ -128,7 +128,7 @@ def check_wave(name, a, b):
         assert r.a == down2(min(ends)), (a, b)
 
 
-@pytest.mark.parametrize("name", ["sin"])
+@pytest.mark.parametrize("name", ["sin", "cos"])
 def test_wave_every_start_and_extrema_count(name):
     """Start in each quarter of a period, end in each quarter up to two
     periods later: no, one and both extrema inside, in either order"""
@@ -146,7 +146,7 @@ def test_sin_over_maximum_and_minimum():
     assert r.a <= -1
 
 
-@pytest.mark.parametrize("name", ["sin"])
+@pytest.mark.parametrize("name", ["sin", "cos"])
 def test_wave_random_intervals(name):
     rng = random.Random(4)
     for _ in range(SAMPLES):
@@ -154,7 +154,7 @@ def test_wave_random_intervals(name):
         check_wave(name, a, a + rng.uniform(0, rng.choice([1e-9, 1, 7, 100])))
 
 
-@pytest.mark.parametrize("name", ["sin"])
+@pytest.mark.parametrize("name", ["sin", "cos"])
 def test_wave_random_large_arguments(name):
     """Where a multiple of a rounded 2 pi is off by more than the width"""
     rng = random.Random(5)
@@ -167,7 +167,7 @@ def test_wave_random_large_arguments(name):
         check_wave(name, a, a)
 
 
-@pytest.mark.parametrize("name", ["sin"])
+@pytest.mark.parametrize("name", ["sin", "cos"])
 def test_sin_cos_large_negative(name):
     # Wider than a full period, so both extrema are inside
     r = getattr(make(-1e11, -1e11 + 7), name)()
@@ -181,7 +181,7 @@ NO_VALUE = [(INF, INF, INF), (-INF, -INF, -INF),
             (math.nan, 0, 0), (0, 1, math.nan)]
 
 
-@pytest.mark.parametrize("name", ["sin"])
+@pytest.mark.parametrize("name", ["sin", "cos"])
 def test_wave_infinite_and_nan(name):
     for a, b, v in HALF_INFINITE:
         r = getattr(make(a, b, v), name)()
