@@ -30,6 +30,14 @@
   is undefined in plain C, though defined (±inf) under IEEE/Annex F, which
   gcc, clang and MSVC follow. Delegate to numpy like the integers if it
   ever matters.
+- `*` and `/` mishandle infinite operand bounds: `0 * inf` and `inf / inf`
+  are NaN, and `min4`/`max4` in `flint.h` drop or keep a NaN depending on
+  its position. [0, 1] * [1, inf] gives [0.9999..., inf], which leaves out
+  0 (swapped, it is right), and [0, 0] * [-inf, inf] gives NaN bounds
+  (found 2026-12-26; left out of 0.4.1 by jef).
+- In-place operators change the flint object itself, so after `b = a;
+  a += 1`, `b` changes too. Flints are hashable, so this can also break
+  dict and set keys. Python's numbers rebind instead (found 2026-12-26).
 
 ## Closed
 
