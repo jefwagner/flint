@@ -5,6 +5,6 @@ profile = "project"
 agents = ["pi", "claude"]
 unsupervised = true
 wiki = true
-extras = ["rust", "gh"]
+extras = ["gh"]
 github_repo = "jefwagner/flint"
 vscode_extensions = ["tamasfe.even-better-toml", "ms-python.python"]
