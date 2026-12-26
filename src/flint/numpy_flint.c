@@ -17,6 +17,9 @@
 #include <numpy/ufuncobject.h>
 #include "structmember.h"
 
+#ifdef FLINT_CORE_MATH
+#include "flint_core_math.h"
+#endif
 #include "flint.h"
 
 #define NUMPY_FLINT_MODULE
@@ -1723,6 +1726,17 @@ PyMODINIT_FUNC PyInit_numpy_flint(void) {
         Py_DECREF(m);
         PyErr_Print();
         PyErr_SetString(PyExc_SystemError, "Could create the c_api_object.");
+        return NULL;
+    }
+    // Which math library is in use, for tests and bug reports
+#ifdef FLINT_CORE_MATH
+    const char* math_library = flint_core_math_init();
+#else
+    const char* math_library = "system";
+#endif
+    if (PyModule_AddStringConstant(m, "_math_library", math_library) < 0) {
+        Py_DECREF(c_api_object);
+        Py_DECREF(m);
         return NULL;
     }
     if (PyModule_AddObject(m, "c_api", c_api_object) < 0) {
