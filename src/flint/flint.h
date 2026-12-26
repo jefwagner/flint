@@ -446,10 +446,7 @@ static inline flint flint_multiply(flint f1, flint f2) {
  * .. _flint_inplace_mulitply:
  */
 static inline void flint_inplace_multiply(flint* f1, flint f2) {
-    double _a = min4(f1->a*f2.a, f1->a*f2.b, f1->b*f2.a, f1->b*f2.b);
-    f1->b = max4(f1->a*f2.a, f1->a*f2.b, f1->b*f2.a, f1->b*f2.b);
-    f1->a = _a;
-    f1->v *= f2.v;
+    *f1 = flint_multiply(*f1, f2);
     return;
 }
 
@@ -483,13 +480,18 @@ static inline void flint_inplace_multiply_scalar(flint* f, double s) {
  * .. _flint_divide:
  */
 static inline flint flint_divide(flint f1, flint f2) {
-    double a = min4(f1.a/f2.a, f1.a/f2.b, f1.b/f2.a, f1.b/f2.b);
-    double b = max4(f1.a/f2.a, f1.a/f2.b, f1.b/f2.a, f1.b/f2.b);
-    flint _f = {
-        nextafter(a, -INFINITY),
-        nextafter(b, INFINITY),
-        f1.v/f2.v
-    };
+    double a, b;
+    if (f2.a <= 0.0 && f2.b >= 0.0 && !isnan(f1.a) && !isnan(f1.b)) {
+        // The divisor contains zero, so the quotient is unbounded
+        a = -INFINITY;
+        b = INFINITY;
+    } else {
+        a = min4(f1.a/f2.a, f1.a/f2.b, f1.b/f2.a, f1.b/f2.b);
+        b = max4(f1.a/f2.a, f1.a/f2.b, f1.b/f2.a, f1.b/f2.b);
+        a = nextafter(a, -INFINITY);
+        b = nextafter(b, INFINITY);
+    }
+    flint _f = {a, b, f1.v/f2.v};
     return _f;
 }
 
@@ -497,10 +499,7 @@ static inline flint flint_divide(flint f1, flint f2) {
  * .. _flint_inplace_divide:
  */
 static inline void flint_inplace_divide(flint* f1, flint f2) {
-    double _a = min4(f1->a/f2.a, f1->a/f2.b, f1->b/f2.a, f1->b/f2.b);
-    f1->b = max4(f1->a/f2.a, f1->a/f2.b, f1->b/f2.a, f1->b/f2.b);
-    f1->a = _a;
-    f1->v /= f2.v;
+    *f1 = flint_divide(*f1, f2);
     return;
 }
 

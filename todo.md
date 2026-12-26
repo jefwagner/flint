@@ -9,7 +9,7 @@ Branch `agent/2026-12-26-release-0.4.1` from `dev`. Never commit
     `agentkit.toml`, `.devcontainer/`, `legacy/` and `.gitignore` (whose
     `**/target` still serves `legacy/flint-rs/`) are untouched.
   - The 472 tests still pass.
-- [ ] 2. Make `/`, `/=` and `*=` contain the exact result.
+- [x] 2. Make `/`, `/=` and `*=` contain the exact result.
   - A divisor containing zero (inside, as a bound, or [0, 0]) gives bounds
     [-inf, inf]; `v` stays the float quotient; NaN behaves as before.
   - Scalar `*=` and `/=` give the same bounds as `*` and `/`; 0.4.0 never
