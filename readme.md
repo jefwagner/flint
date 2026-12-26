@@ -43,8 +43,7 @@ The result is guaranteed to contain the exact value for `+`, `-`, `*`, `/`, `sqr
 
 The other math functions (`sin`, `exp`, `log`, `**` and so on) are approximate for now.
 Their intervals usually contain the exact value, but they rely on the accuracy of your
-system's math library, and some miss a minimum, maximum or pole inside a wide interval:
-`sin` of the interval from 0 to 5 leaves out -1, for example.
+system's math library.
 
 Further useage examples as well as a full API can be found on the [project homepage](https://jefwagner.github.io/flint/)
 

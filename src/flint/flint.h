@@ -551,9 +551,7 @@ static inline void flint_inplace_divide_scalar(flint* f, double s) {
  *
  *     Only ``sqrt`` and ``absolute`` are guaranteed to contain the exact result. The
  *     other functions are approximate for now: the math library can be off by more than
- *     the 2 ULP (1 ULP for the logarithms) allowed for here, and ``sin``, ``cos``,
- *     ``tan``, ``power`` and ``atan2`` can miss an extremum or a pole inside the
- *     interval.
+ *     the 2 ULP (1 ULP for the logarithms) allowed for here.
  *
  * Now lets discuss a naive implementation of the math functions for a flint object. If
  * the function is monotonic,
@@ -660,38 +658,57 @@ static inline flint flint_##fname(flint f) { \
     return _f; \
 }
 
+/**
+ * The corners of the box of bases and exponents hold the extremes for a base that isn't
+ * negative. A negative base only has a real power for an integer exponent, so there the
+ * exponent has to be a single integer, and the result is NaN otherwise. If the base also
+ * contains zero, the minimum of an even power, or the pole of a negative one, is inside
+ * the interval instead of at the corners.
+ */
 static inline flint flint_power(flint f1, flint f2) {
-    double aa = pow(f1.a, f2.a);
-    double ab = pow(f1.a, f2.b);
-    double ba = pow(f1.b, f2.a);
-    double bb = pow(f1.b, f2.b);
+    double n = f2.a;
+    int is_integer = (f2.a == f2.b) && isfinite(n) && (floor(n) == n);
+    int is_even = is_integer && (fmod(n, 2.0) == 0);
+    // A lower bound of -0.0 would put the pole on the wrong side
+    double a = (f1.a == 0) ? 0.0 : f1.a;
+    double b = f1.b;
+    double aa = pow(a, f2.a);
+    double ab = pow(a, f2.b);
+    double ba = pow(b, f2.a);
+    double bb = pow(b, f2.b);
     double v = pow(f1.v, f2.v);
     flint ret = {0.0, 0.0, 0.0};
-    if (isnan(aa) || isnan(ab) || isnan(ba) || isnan(bb) || isnan(v)) {
+    if (isnan(aa) || isnan(ab) || isnan(ba) || isnan(bb) || isnan(v) ||
+        (a < 0 && !is_integer)) {
         v = NAN;
         ret.a = v; ret.b = v; ret.v = v;
-    } else {
-        ret.a = nextafter(nextafter(min4(aa,ab,ba,bb),-INFINITY),-INFINITY);
-        ret.b = nextafter(nextafter(max4(aa,ab,ba,bb),INFINITY),INFINITY);
-        ret.v = v;
+        return ret;
+    }
+    ret.a = nextafter(nextafter(min4(aa,ab,ba,bb),-INFINITY),-INFINITY);
+    ret.b = nextafter(nextafter(max4(aa,ab,ba,bb),INFINITY),INFINITY);
+    ret.v = v;
+    if (is_integer && a <= 0 && b >= 0) {
+        if (n > 0 && is_even) {
+            ret.a = 0.0;
+        } else if (n < 0 && is_even) {
+            ret.b = INFINITY;
+        } else if (n < 0) {
+            // The pole goes to -inf below zero, and to inf above it
+            if (a < 0 || b == 0) {
+                ret.a = -INFINITY;
+            }
+            if (b > 0 || a == 0) {
+                ret.b = INFINITY;
+            } else {
+                ret.b = nextafter(nextafter(aa,INFINITY),INFINITY);
+            }
+        }
     }
     return ret;
 }
 
 static inline void flint_inplace_power(flint* f1, flint f2) {
-    double aa = pow(f1->a, f2.a);
-    double ab = pow(f1->a, f2.b);
-    double ba = pow(f1->b, f2.a);
-    double bb = pow(f1->b, f2.b);
-    double v = pow(f1->v, f2.v);
-    if (isnan(aa) || isnan(ab) || isnan(ba) || isnan(bb) || isnan(v)) {
-        v = NAN;
-        f1->a = v; f1->b = v; f1->v = v;
-    } else {
-        f1->a = nextafter(nextafter(min4(aa,ab,ba,bb),-INFINITY),-INFINITY);
-        f1->b = nextafter(nextafter(max4(aa,ab,ba,bb),INFINITY),INFINITY);
-        f1->v = v;
-    }
+    *f1 = flint_power(*f1, f2);
 }
 
 static inline flint flint_absolute(flint f) {
@@ -809,72 +826,99 @@ static inline flint flint_erfc(flint f) {
 }
 
 
-static inline flint flint_sin(flint f) {
-    int n = (int) floor(f.a/FLINT_2PI.a);
-    double da = f.a-n*FLINT_2PI.a;
-    double db = f.b-n*FLINT_2PI.a;
-    double sa = sin(f.a);
-    double sb = sin(f.b);
+/**
+ * True if a periodic function has no value anywhere on the interval: a NaN, or both
+ * bounds at the same infinity
+ */
+static inline int flint_no_angle(flint f) {
+    return isnan(f.a) || isnan(f.b) || isnan(f.v) || (f.a == f.b && isinf(f.a));
+}
+
+/**
+ * Bounds of ``sin`` or ``cos`` over an interval, from the values and the slopes at its
+ * ends. The slopes tell which extrema are inside without reducing the argument by a
+ * rounded 2 pi, which would drift for large arguments: the math library reduces the
+ * ends itself.
+ *
+ * The caller has made sure that the interval is narrower than 2 pi. Then
+ *
+ * - rising at a and falling at b: there is a maximum inside, and no minimum,
+ * - falling at a and rising at b: there is a minimum inside, and no maximum,
+ * - the same direction at both: there are either no extrema inside, and the interval is
+ *   narrower than pi, or one of each, and it is wider than pi.
+ */
+static inline flint flint_wave_bounds(flint f, double fa, double fb,
+                                      int rising_a, int rising_b) {
     flint _f;
-    _f.a = nextafter(nextafter((sa<sb?sa:sb), -INFINITY), -INFINITY);
-    _f.b = nextafter(nextafter((sa>sb?sa:sb), INFINITY), INFINITY);
-    if (da <= FLINT_PI_2.a && db > FLINT_PI_2.a) {
+    int both = (rising_a == rising_b) && (f.b-f.a >= FLINT_PI.a);
+    _f.a = nextafter(nextafter((fa<fb?fa:fb), -INFINITY), -INFINITY);
+    _f.b = nextafter(nextafter((fa>fb?fa:fb), INFINITY), INFINITY);
+    if (both || (rising_a && !rising_b)) {
         _f.b = 1.0;
-    } else if (da <= 3*FLINT_PI_2.a) {
-        if (db > 3*FLINT_PI_2.a) {
-            _f.a = -1.0;
-        }
-        if (db > 5*FLINT_PI_2.a) {
-            _f.b = 1.0;
-        }
+    }
+    if (both || (!rising_a && rising_b)) {
+        _f.a = -1.0;
+    }
+    _f.v = f.v;
+    return _f;
+}
+
+static inline flint flint_sin(flint f) {
+    flint _f;
+    if (flint_no_angle(f)) {
+        double nan = NAN;
+        _f.a = nan; _f.b = nan; _f.v = nan;
+        return _f;
+    }
+    // Rounded to nearest, so a width of 2 pi or more never comes out below FLINT_2PI.a
+    if (f.b-f.a >= FLINT_2PI.a) {
+        _f.a = -1.0;
+        _f.b = 1.0;
     } else {
-        if (db > 5*FLINT_PI_2.a) {
-            _f.b = 1.0;
-        }
-        if (db > 7*FLINT_PI_2.a) {
-            _f.a = -1.0;
-        }
+        _f = flint_wave_bounds(f, sin(f.a), sin(f.b), cos(f.a) > 0, cos(f.b) > 0);
     }
     _f.v = sin(f.v);
     return _f;
 }
 
 static inline flint flint_cos(flint f) {
-    int n = (int) floor(f.a/FLINT_2PI.a);
-    double da = f.a-n*FLINT_2PI.a;
-    double db = f.b-n*FLINT_2PI.a;
-    double ca = cos(f.a);
-    double cb = cos(f.b);
     flint _f;
-    _f.a = nextafter(nextafter((ca<cb?ca:cb), -INFINITY), -INFINITY);
-    _f.b = nextafter(nextafter((ca>cb?ca:cb), INFINITY), INFINITY);
-    if (da <= FLINT_PI.a && db > FLINT_PI.a) {
+    if (flint_no_angle(f)) {
+        double nan = NAN;
+        _f.a = nan; _f.b = nan; _f.v = nan;
+        return _f;
+    }
+    // Rounded to nearest, so a width of 2 pi or more never comes out below FLINT_2PI.a
+    if (f.b-f.a >= FLINT_2PI.a) {
         _f.a = -1.0;
-        if (db > FLINT_2PI.a) {
-            _f.b = 1.0;
-        }
+        _f.b = 1.0;
     } else {
-        if (db > FLINT_2PI.a) {
-            _f.b = 1.0;
-        }
-        if (db > 3*FLINT_PI.a) {
-            _f.a = -1.0;
-        }
+        // The slope is -sin, which is 0 only at 0, a maximum: falling after it (a) and
+        // rising before it (b)
+        _f = flint_wave_bounds(f, cos(f.a), cos(f.b), sin(f.a) < 0, sin(f.b) <= 0);
     }
     _f.v = cos(f.v);
     return _f;
 }
 
 static inline flint flint_tan(flint f) {
-    double ta = tan(f.a);
-    double tb = tan(f.b);
     flint _f;
-    if (ta > tb || (f.b-f.a) > FLINT_PI.a) {
-        _f.a = -INFINITY;
-        _f.b = INFINITY;
-    } else {
-        _f.a = nextafter(nextafter(ta, -INFINITY), -INFINITY);
-        _f.b = nextafter(nextafter(tb, INFINITY), INFINITY);
+    if (flint_no_angle(f)) {
+        double nan = NAN;
+        _f.a = nan; _f.b = nan; _f.v = nan;
+        return _f;
+    }
+    _f.a = -INFINITY;
+    _f.b = INFINITY;
+    // Rounded to nearest, so a width of pi or more never comes out below FLINT_PI.a
+    if (f.b-f.a < FLINT_PI.a) {
+        double ta = tan(f.a);
+        double tb = tan(f.b);
+        // Narrower than pi, tan only decreases across a pole
+        if (ta <= tb) {
+            _f.a = nextafter(nextafter(ta, -INFINITY), -INFINITY);
+            _f.b = nextafter(nextafter(tb, INFINITY), INFINITY);
+        }
     }
     _f.v = tan(f.v);
     return _f;
@@ -936,59 +980,64 @@ static inline flint flint_acos(flint f) {
 
 FLINT_MONOTONIC(atan)
 
+/**
+ * The angles of a box in the upper half plane, from y = ya >= 0 to yb and x = xa to xb,
+ * not rounded outward. They go from 0 to pi, so the smallest one is at the right and the
+ * largest one at the left. C defines the angle of the origin as 0, and it is included if
+ * the origin is in the box. Zeros must be +0.0.
+ */
+static inline flint flint_atan2_upper(double ya, double yb, double xa, double xb) {
+    flint _f;
+    int origin = (ya == 0 && xa <= 0 && xb >= 0);
+    _f.a = origin ? 0.0 : atan2(xb > 0 ? ya : yb, xb);
+    _f.b = atan2(xa < 0 ? ya : yb, xa);
+    _f.v = 0.0;
+    return _f;
+}
+
+/**
+ * The angles modulo 2 pi: an interval that crosses the branch cut, along the negative x
+ * axis, goes on past pi or -pi to stay in one piece.
+ */
 static inline flint flint_atan2(flint fy, flint fx) {
     flint _f;
-    if (fy.a > 0) {
-        // monotonic dec in fx
-        if (fx.a > 0 ) {
-            // monotonic inc in fy
-            _f.a = atan2(fy.a, fx.b);
-            _f.b = atan2(fy.b, fx.a);
-        } else if (fx.b > 0) {
-            // along positive y axis
-            _f.a = atan2(fy.a, fx.b);
-            _f.b = atan2(fy.a, fx.a);
-        } else {
-            // monotonic dec in fy
-            _f.a = atan2(fy.b, fx.b);
-            _f.b = atan2(fy.a, fx.a);
-        }
-    } else if (fy.b > 0) {
-        // along x axis
-        if (fx.a > 0 ) {
-            // along positive x axis
-            _f.a = atan2(fy.a, fx.a);
-            _f.b = atan2(fy.b, fx.a);
-        } else if (fx.b > 0) {
-            // has the branch point
-            _f.a = -FLINT_PI.a;
-            _f.b = FLINT_PI.a;
-        } else {
-            // has the branch line
-            _f.a = atan2(fy.b, fx.b); // always between pi/2 and pi
-            _f.b = atan2(fy.a, fx.b); // always between -pi and -pi/2
-            if (fy.v > 0) {
-                // on positive branch
-                _f.b += FLINT_2PI.a; // move to positive branch
-            } else {
-                // on negative branch
-                _f.a -= FLINT_2PI.a; // move to negative branch
-            }
-        }
+    // Adding 0.0 turns -0.0 into 0.0, so that a bound at zero doesn't pick the branch
+    double ya = fy.a + 0.0;
+    double yb = fy.b + 0.0;
+    double xa = fx.a + 0.0;
+    double xb = fx.b + 0.0;
+    if (isnan(ya) || isnan(yb) || isnan(fy.v) ||
+        isnan(xa) || isnan(xb) || isnan(fx.v)) {
+        double nan = NAN;
+        _f.a = nan; _f.b = nan; _f.v = nan;
+        return _f;
+    }
+    if (yb < 0 || (yb == 0 && (ya < 0 || signbit(fy.b)))) {
+        // lower half plane, up to and including the x axis: mirror the upper one
+        flint up = flint_atan2_upper(-yb + 0.0, -ya + 0.0, xa, xb);
+        _f.a = -up.b;
+        _f.b = -up.a;
+    } else if (ya >= 0) {
+        // upper half plane, down to and including the x axis
+        _f = flint_atan2_upper(ya, yb, xa, xb);
+    } else if (xa > 0) {
+        // along positive x axis
+        _f.a = atan2(ya, xa);
+        _f.b = atan2(yb, xa);
+    } else if (xb >= 0) {
+        // around the origin
+        _f.a = -FLINT_PI.a;
+        _f.b = FLINT_PI.a;
     } else {
-        // monotonic inc in fx
-        if (fx.a > 0) {
-            // monotonic inc in fy
-            _f.a = atan2(fy.a, fx.a);
-            _f.b = atan2(fy.b, fx.b);
-        } else if (fx.b > 0) {
-            // along negative y axis
-            _f.a = atan2(fy.b, fx.a);
-            _f.b = atan2(fy.b, fx.b);
+        // has the branch line
+        _f.a = atan2(yb, xb); // always between pi/2 and pi
+        _f.b = atan2(ya, xb); // always between -pi and -pi/2
+        if (fy.v > 0) {
+            // on positive branch
+            _f.b += FLINT_2PI.a; // move to positive branch
         } else {
-            // monotonic dec in fy
-            _f.a = atan2(fy.b, fx.a);
-            _f.b = atan2(fy.a, fx.b);
+            // on negative branch
+            _f.a -= FLINT_2PI.a; // move to negative branch
         }
     }
     _f.a = nextafter(nextafter(_f.a, -INFINITY), -INFINITY);

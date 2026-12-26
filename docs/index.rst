@@ -147,14 +147,14 @@ The result is guaranteed to contain the exact value for ``+``, ``-``, ``*``, ``/
 ``sqrt`` and ``abs``. For ``*`` and ``/``, this needs operands with finite bounds.
 
 The other math functions (``sin``, ``exp``, ``log``, ``**`` and so on) are approximate
-for now, for two reasons:
+for now. IEEE-754 doesn't require any accuracy from them, and the math libraries don't
+promise any. Flints allow for an error of 2 *ulp* (1 *ulp* for the logarithms), which is
+usually enough, but not always.
 
-* IEEE-754 doesn't require any accuracy from them, and the math libraries don't promise
-  any. Flints allow for an error of 2 *ulp* (1 *ulp* for the logarithms), which is
-  usually enough, but not always.
-* Some of them miss a minimum, maximum or pole inside the input interval. For example,
-  ``sin`` of the interval from 0 to 5 leaves out -1, and an interval around zero raised
-  to the power ``flint(2)`` leaves out 0.
+A negative number only has a real power for an integer exponent. An integer after ``**``
+is taken as exact, so ``flint(-2)**2`` is 4, but a float is widened to an interval as
+always, so ``flint(-2)**2.0`` is NaN. In arrays, integers are widened as well: use
+``flint(2)`` as the exponent there.
 
 References
 ----------
