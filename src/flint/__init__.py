@@ -6,7 +6,7 @@ A python/NumPy interface for rounded FLoating point INTervals or flints.
 
 from .numpy_flint import flint
 
-__version__ = "0.4.0"
+__version__ = "0.4.1"
 
 def get_include() -> str:
     """Return the directory with the 'flint.h' header file"""

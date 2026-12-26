@@ -1,5 +1,71 @@
 # changelog
 
+## 0.4.1 (2026-12-26)
+
+Bug fixes. **C projects that include `flint.h` must be rebuilt against
+0.4.1** to get the fixes to `/`, `*=` and `/=`, which are in that header.
+
+**Results that left out the exact value**
+
+- Dividing by a flint that contains zero now gives the bounds
+  `[-inf, inf]`. `1.0/(flint(1.0)-1.0)` gave about ±3e15.
+- `*=` and `/=` on a single flint now round outward, as `*` and `/` do.
+  After `x = flint(1); x /= flint(3)`, `x` didn't contain 1/3. Arrays were
+  not affected.
+
+**Numbers and other operands**
+
+- `flint(n)` works for ints beyond 64 bits, and raises `OverflowError` for
+  an int too big for a float, such as `10**400`. Both raised `SystemError`.
+- Arithmetic, ordering and array assignment with such an int raise
+  `OverflowError` (they raised `TypeError`); `==` is `False` and `!=` is
+  `True`.
+- Comparing a flint with something that isn't a number works as for floats:
+  `==` is `False`, `!=` is `True`, and `<` raises `TypeError`. `flint(1) ==
+  "1"` was `True`, and `flint(1) == None` could raise.
+- Strings are no longer parsed as numbers in arithmetic, array assignment
+  or `f.interval = ...`: `flint(1) + "1"` raises `TypeError`.
+- `flint + array`, and the other operators with an array on the right, no
+  longer raise `TypeError` now and then.
+- An exception raised by an operand's own `__float__` is passed on, instead
+  of becoming a `TypeError`.
+- Setting `f.interval` to a bad value raises `ValueError` or
+  `OverflowError`, and leaves the flint as it was. It could crash Python.
+- `f.hypot(x)` and `f.arctan2(x)` raise `TypeError` or `OverflowError` for
+  a bad argument, not `SystemError`.
+- Operators and comparisons between a flint and a Python number no longer
+  leak memory.
+
+**Known limits**
+
+- Only `+`, `-`, `*`, `/`, `sqrt` and `abs` are guaranteed to contain the
+  exact result, and `*` and `/` only for operands with finite bounds. The
+  documentation promised it for every function.
+- The other functions are approximate for now. Their error can exceed what
+  flint allows for on some platforms, and `sin`, `cos`, `tan`, `**` and
+  `arctan2` can miss an extremum or a pole inside the interval: `sin` of
+  the interval from 0 to 5 leaves out -1. None of this is new in 0.4.1.
+
+## 2026-12-20
+
+Brief: brief-2026-12-20-release-0.4.0.md (pair session, Claude Code,
+`agent/2026-12-20-release-0.4.0` and `agent/2026-12-20-release-0.4.0-check`)
+
+- Released numpy-flint 0.4.0 (entry below): the changelog entry went in by
+  PR #22, jef dry-ran the wheels, merged `dev` → `main` (#23), tagged
+  `v0.4.0` and PyPI published it by trusted publishing.
+- Checked what PyPI serves (24 wheels for cp311–cp314 and the sdist) and
+  installed it in fresh venvs: wheels on 3.11 and 3.14, the sdist on 3.12,
+  472 tests passing on each against the tag's tests. Details in
+  `notes/release-0.4.0.md`.
+- Found for the first maintenance pass (`backlog.md`): cibuildwheel's
+  `pp*` skip selector warns, the workflows' actions run on deprecated
+  Node 20, and `docs/c_ext.rst` still shows numpy 1-era build
+  requirements. `notes/release.md` step 11 now says where the tests come
+  from and checks the oldest and newest Python.
+- The container gained the `gh` extra (a wrapper that supplies the repo
+  PAT per call), and the agents now open their own PRs.
+
 ## 0.4.0 (2026-12-20)
 
 First release of numpy-flint since 0.3.4, ported to numpy 2.
