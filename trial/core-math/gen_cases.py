@@ -1,6 +1,6 @@
-"""Write cases.txt: arguments and correctly rounded results, from mpmath
+"""Write tests/core_math_cases.txt: arguments and correctly rounded results, from mpmath
 
-usage: python gen_cases.py <core-math checkout>/src/binary64
+usage, in this folder: python gen_cases.py <core-math checkout>/src/binary64
 
 Half of the arguments are random, half come from CORE-MATH's own lists of
 worst cases (*.wc), the values that are the hardest to round. Everything is
@@ -69,7 +69,7 @@ def worst_args(name, folder):
 
 
 if __name__ == "__main__":
-    with open("cases.txt", "w", newline="\n") as out:
+    with open("../../tests/core_math_cases.txt", "w", newline="\n") as out:
         for name in ("pow", "sin", "cos", "cbrt"):
             args = [random_args(name) for _ in range(COUNT)]
             args += worst_args(name, sys.argv[1])

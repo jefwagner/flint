@@ -14,6 +14,22 @@ extern "C" {
 #include <math.h>
 #include <stdio.h>
 
+// The math functions that can be replaced by more accurate ones, by defining these
+// before including this file. The numpy extension uses CORE-MATH, a C program that
+// includes this file gets the system's math library.
+#ifndef FLINT_POW
+#define FLINT_POW pow
+#endif
+#ifndef FLINT_SIN
+#define FLINT_SIN sin
+#endif
+#ifndef FLINT_COS
+#define FLINT_COS cos
+#endif
+#ifndef FLINT_CBRT
+#define FLINT_CBRT cbrt
+#endif
+
 // Get the max of 4 inputs
 static inline double max4( double a, double b, double c, double d) {
     a = a>b?a:b;
@@ -672,11 +688,11 @@ static inline flint flint_power(flint f1, flint f2) {
     // A lower bound of -0.0 would put the pole on the wrong side
     double a = (f1.a == 0) ? 0.0 : f1.a;
     double b = f1.b;
-    double aa = pow(a, f2.a);
-    double ab = pow(a, f2.b);
-    double ba = pow(b, f2.a);
-    double bb = pow(b, f2.b);
-    double v = pow(f1.v, f2.v);
+    double aa = FLINT_POW(a, f2.a);
+    double ab = FLINT_POW(a, f2.b);
+    double ba = FLINT_POW(b, f2.a);
+    double bb = FLINT_POW(b, f2.b);
+    double v = FLINT_POW(f1.v, f2.v);
     flint ret = {0.0, 0.0, 0.0};
     if (isnan(aa) || isnan(ab) || isnan(ba) || isnan(bb) || isnan(v) ||
         (a < 0 && !is_integer)) {
@@ -742,7 +758,14 @@ static inline flint flint_sqrt(flint f) {
     return _f;
 }
 
-FLINT_MONOTONIC(cbrt)
+static inline flint flint_cbrt(flint f) {
+    flint _f = {
+        nextafter(nextafter(FLINT_CBRT(f.a), -INFINITY), -INFINITY),
+        nextafter(nextafter(FLINT_CBRT(f.b), INFINITY), INFINITY),
+        FLINT_CBRT(f.v)
+    };
+    return _f;
+}
 
 static inline flint flint_hypot(flint f1, flint f2) {
     double f1a, f1b, f2a, f2b;
@@ -875,9 +898,9 @@ static inline flint flint_sin(flint f) {
         _f.a = -1.0;
         _f.b = 1.0;
     } else {
-        _f = flint_wave_bounds(f, sin(f.a), sin(f.b), cos(f.a) > 0, cos(f.b) > 0);
+        _f = flint_wave_bounds(f, FLINT_SIN(f.a), FLINT_SIN(f.b), FLINT_COS(f.a) > 0, FLINT_COS(f.b) > 0);
     }
-    _f.v = sin(f.v);
+    _f.v = FLINT_SIN(f.v);
     return _f;
 }
 
@@ -895,9 +918,9 @@ static inline flint flint_cos(flint f) {
     } else {
         // The slope is -sin, which is 0 only at 0, a maximum: falling after it (a) and
         // rising before it (b)
-        _f = flint_wave_bounds(f, cos(f.a), cos(f.b), sin(f.a) < 0, sin(f.b) <= 0);
+        _f = flint_wave_bounds(f, FLINT_COS(f.a), FLINT_COS(f.b), FLINT_SIN(f.a) < 0, FLINT_SIN(f.b) <= 0);
     }
-    _f.v = cos(f.v);
+    _f.v = FLINT_COS(f.v);
     return _f;
 }
 

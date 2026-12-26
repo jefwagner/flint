@@ -28,7 +28,7 @@ dynamic = ["version"]
 "Bug Tracker" = "https://github.com/jefwagner/flint/issues"
 
 [tool.setuptools]
-license-files = ["LICENSE"]
+license-files = ["LICENSE", "vendor/core-math/LICENSE"]
 
 [tool.setuptools.dynamic]
 version = {attr = "flint.__version__"}

@@ -7,7 +7,7 @@ for options in "" "-mfma"; do
     echo "=== ${CC:-gcc} -O2 $options"
     ${CC:-gcc} -O2 -ffp-contract=off -fno-builtin $options -o build/trial \
         trial.c loops_system.c loops_vendored.c \
-        vendor/pow.c vendor/sin.c vendor/cos.c vendor/cbrt.c -lm \
-        && ./build/trial cases.txt || status=1
+        ../../vendor/core-math/pow.c ../../vendor/core-math/sin.c ../../vendor/core-math/cos.c ../../vendor/core-math/cbrt.c -lm \
+        && ./build/trial ../../tests/core_math_cases.txt || status=1
 done
 exit $status

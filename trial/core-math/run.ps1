@@ -24,9 +24,9 @@ foreach ($options in @(@(), @("-mfma"))) {
     & $clang -O2 -ffp-contract=off -fno-builtin -D_CRT_SECURE_NO_WARNINGS `
         $options -o build\trial.exe `
         trial.c loops_system.c loops_vendored.c `
-        vendor\pow.c vendor\sin.c vendor\cos.c vendor\cbrt.c
+        ..\..\vendor\core-math\pow.c ..\..\vendor\core-math\sin.c ..\..\vendor\core-math\cos.c ..\..\vendor\core-math\cbrt.c
     if ($LASTEXITCODE -ne 0) { $status = 1; continue }
-    & .\build\trial.exe cases.txt
+    & .\build\trial.exe ..\..\tests\core_math_cases.txt
     if ($LASTEXITCODE -ne 0) { $status = 1 }
 }
 exit $status
