@@ -1,7 +1,5 @@
 # backlog
 
-- **Release 0.5.0**: the version and changelog are done; continue at step 7
-  of `notes/release.md`.
 - Update CORE-MATH now and then, with `vendor/core-math/tools/vendor.py`.
   The copy comes from an unofficial mirror, because the official server was
   down: compare it with the official one when that is back.
@@ -55,6 +53,9 @@
 
 ## Closed
 
+- 2026-12-26, `agent/2026-12-26-core-math`
+  (`notes/unsupervised-2026-12-26-core-math.md`): CORE-MATH for every math
+  function, released in 0.5.0 (`notes/release-0.5.0.md`).
 - 2026-12-26, `agent/2026-12-26-elementary-logic`
   (`notes/unsupervised-2026-12-26-elementary-logic.md`): the logic bugs of
   `sin`, `cos`, `tan`, `**` and `arctan2`, and `flint(-2)**2`.

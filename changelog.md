@@ -1,5 +1,19 @@
 # changelog
 
+## 2026-12-26 (0.5.0)
+
+An unsupervised run (`agent/2026-12-26-core-math`), then pair; Claude Code.
+
+- Vendored CORE-MATH for all 23 math functions with a Python binding, so
+  that every one of them is guaranteed
+  (`notes/unsupervised-2026-12-26-core-math.md`). It passes on Linux,
+  Windows and macOS, x86-64 and ARM, with the same bits everywhere
+  (`notes/core-math.md`).
+- Released numpy-flint 0.5.0 (entry below) and checked it from PyPI: wheels
+  on 3.11 to 3.14, the sdist on 3.12, 863 tests passing on each
+  (`notes/release-0.5.0.md`).
+- Next is monthly maintenance, starting with Python 3.15.
+
 ## 0.5.0 (2026-12-26)
 
 **Every math function is now guaranteed to contain the exact result**, not

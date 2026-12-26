@@ -24,12 +24,10 @@ up to 2026-12-26 is in this repo's git log.
 
 **Status:** low priority, no deadlines. numpy-flint runs on numpy 2 only
 (≥ 2.0) and Python 3.11–3.14 (`notes/numpy2-port.md`,
-`notes/casts-byteswap-pickle.md`). **0.4.2 was released on 2026-12-26**
-(PyPI: 24 wheels for cp311–cp314 and an sdist; `notes/release-0.4.2.md`):
-it fixes the logic bugs in `sin`, `cos`, `tan`, `**` and `arctan2`. **0.5.0
-is ready to release** (`notes/release.md`, from step 7): it extends the
-guarantee to every math function with CORE-MATH, and passes its tests on
-Linux, Windows and macOS (`notes/core-math.md`). After that,
+`notes/casts-byteswap-pickle.md`). **0.5.0 was released on 2026-12-26**
+(PyPI: 20 wheels for cp311–cp314 and an sdist; `notes/release-0.5.0.md`):
+it extends the guarantee to every math function with CORE-MATH, and gives
+the same results on Linux, Windows and macOS. **Next is**
 monthly maintenance (`notes/maintenance.md`): Python 3.15, then the
 cibuildwheel `pp*` selector and the workflows' Node 20 actions.
 
@@ -82,8 +80,8 @@ cibuildwheel `pp*` selector and the workflows' Node 20 actions.
   (2026-12-15);
   `notes/release.md` the release checklist (0.4.x and later);
   `notes/release-0.4.0.md` the 0.4.0 release and its check from PyPI;
-  `notes/release-0.4.1.md` and `notes/release-0.4.2.md` the same for 0.4.1
-  and 0.4.2;
+  `notes/release-0.4.1.md`, `notes/release-0.4.2.md` and
+  `notes/release-0.5.0.md` the same for 0.4.1, 0.4.2 and 0.5.0;
   `notes/elementary-functions.md` how the elementary functions find their
   bounds, the bugs they had, and the C math libraries' errors (2026-12-26);
   `notes/core-math.md` CORE-MATH in flint: how it works, speed, checks;
@@ -115,7 +113,7 @@ to cp311–cp314. Checked on 2026-12-12 with the newest numpy 2 per Python (2.4.
 2026-12-14, same versions, 222 tests (`notes/casts-byteswap-pickle.md`), on
 2026-12-15, 472 tests (`notes/bug-fixes.md`), and on 2026-12-26, 663 tests
 (`notes/release-0.4.1.md`), then 792 (`notes/release-0.4.2.md`) and
-863 (`notes/core-math.md`). The image
+863 (`notes/release-0.5.0.md`). The image
 has uv Pythons 3.11–3.14 (from `Dockerfile.local`). The base image also has a
 system Python 3.12 (`/usr/bin/python3`): don't build against it; use
 `uv venv -p`.

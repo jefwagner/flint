@@ -39,6 +39,7 @@ redoing.
    (Actions → Build → Run workflow) on `dev`. Check the artifacts: 20 wheels
    (cp311–cp314 × Linux x86_64/aarch64, macOS x86_64/arm64, Windows
    AMD64; 24 up to 0.4.2, with Windows x86) and one sdist, with all wheel tests green. Nothing is uploaded.
+   It takes 20 to 30 minutes, most of it ARM Linux under emulation.
    Windows compiles CORE-MATH with the Clang of the runner's Visual Studio
    (`notes/core-math.md`); without it, the build stops with an error.
 8. **[jef, host] `dev` → `main` PR.** Merging it redeploys the docs
@@ -67,4 +68,5 @@ redoing.
     rel-3.11/bin/python -m pytest tests -q                # no PYTHONPATH: tests the installed wheel
     ```
     Repeat for the newest Python, and on 3.12 with `--no-binary numpy-flint`
-    (the sdist builds). Record it all in `notes/release-<version>.md`.
+    (the sdist builds). If an install can't find the version just after the
+    upload, try again a few minutes later. Record it all in `notes/release-<version>.md`.
