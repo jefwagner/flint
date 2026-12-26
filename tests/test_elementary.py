@@ -1,9 +1,9 @@
 """Do the elementary functions contain the true range of the function?
 
 sqrt and abs do, and are part of flint's guarantee. The other functions are
-approximate for now: the xfail tests below pin down their known logic bugs
-(see backlog.md and notes/elementary-functions.md). They are strict, so
-fixing a bug makes its test fail until the xfail is removed.
+approximate for now, because of the C math library. These tests check that
+sin, cos, tan, ** and arctan2 don't miss an extremum, a pole or a branch
+inside the interval (see notes/elementary-functions.md).
 
 The accuracy of the C math library is deliberately not tested here: it
 differs per platform, and the wheel builds run these tests on all of them.
@@ -355,7 +355,9 @@ def test_atan2_random_boxes():
         xs += [0.0] if x[0] <= 0 <= x[1] else []
         for q in ys:
             for p in xs:
-                assert contains_angle(r, math.atan2(q, p)), (y, x, q, p)
+                # + 0.0: the sign of a zero x is no part of its value
+                angle = math.atan2(q, p + 0.0)
+                assert contains_angle(r, angle), (y, x, q, p)
 
 
 def test_atan2_of_exact_zeros():
