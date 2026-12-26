@@ -43,7 +43,9 @@ in the ``setup.py`` file.
 Now you can use the ``numpy-flint`` in your C project itself. The ``flint.h`` header has all
 the pure C flint functions defined in it, and the ``numpy_flint.h`` header has the
 functions used to interface flints with python. At the top of your C source file you
-will want to add both header files,
+will want to add both header files. The math functions in ``flint.h`` use the C library,
+so in your own C code they are approximate, unlike in Python: see :ref:`what is guaranteed
+<guaranteed>`.
 
 .. code-block:: c
 

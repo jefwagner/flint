@@ -1,15 +1,12 @@
 # backlog
 
-- **Next, for 0.5.0: CORE-MATH for every math function** (decided by jef
-  2026-12-26). The C math library's error can exceed the 2 ULP (1 for
-  logarithms) that flint allows: here for `cbrt`, `log10`, `erfc` and
-  `tanh`, and for `sin` with huge arguments; elsewhere for others (`pow`
-  91 ULP on Windows). The trial of the correctly rounded CORE-MATH library
-  for `pow`, `sin`, `cos` and `cbrt` works on Linux and Windows, at up to
-  twice the time on CPUs with FMA (branch `agent/core-math-trial`, its
-  `trial/core-math/README.md`). Open: the other 19 functions with a Python
-  binding, macOS, the 32-bit Windows wheels, a current CORE-MATH, and its
-  `exit(1)` calls. The items below come after it.
+- **Release 0.5.0** (`notes/release.md`), once the CORE-MATH branch
+  `agent/2026-12-26-core-math` is merged. First run its Windows check and
+  the Build workflow (`notes/core-math.md`): it hasn't been compiled by
+  clang-cl or on a Mac. Then the items below.
+- Update CORE-MATH now and then, with `vendor/core-math/tools/vendor.py`.
+  The copy comes from an unofficial mirror, because the official server was
+  down: compare it with the official one when that is back.
 - Support Python 3.15 (monthly maintenance, `notes/maintenance.md` §3): it
   is out, and numpy 2.5.5 has cp315 wheels. Needs the test matrix on 3.15,
   its classifier, `cp315-*` in cibuildwheel's `build`, 3.15 in

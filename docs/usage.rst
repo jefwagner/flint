@@ -91,6 +91,5 @@ functions, so you can write:
     ``math.h`` header file, but lacks some of the functions for interacting with
     integers such as ``round``, ``ceil``, ``floor``, and ``fmod``.
 
-    Only ``+``, ``-``, ``*``, ``/``, ``sqrt`` and ``abs`` are guaranteed to contain the
-    exact result. The other functions are approximate for now, see
-    :ref:`what is guaranteed <guaranteed>`.
+    The arithmetic and the math functions are guaranteed to contain the exact result,
+    with a few limits: see :ref:`what is guaranteed <guaranteed>`.
