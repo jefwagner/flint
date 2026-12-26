@@ -2,18 +2,19 @@
 # SPDX-License-Identifier: MIT
 
 [build-system]
-requires = ["setuptools>=59", "numpy>=2.0"]
+requires = ["setuptools>=77.0.3", "numpy>=2.0"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "numpy-flint"
 authors = [{name="Jef Wagner", email="jefwagner@gmail.com"}]
 readme = "readme.md"
+license = "MIT"
+license-files = ["LICENSE"]
 requires-python = ">=3.11"
 dependencies = ["numpy>=2.0"]
 description = "Add a rounded floating point interval (flint) dtype to NumPy"
 classifiers = [
-    "License :: OSI Approved :: MIT License",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3 :: Only",
     "Programming Language :: Python :: 3.11",
@@ -26,9 +27,6 @@ dynamic = ["version"]
 [project.urls]
 "Homepage" = "https://jefwagner.github.io/flint"
 "Bug Tracker" = "https://github.com/jefwagner/flint/issues"
-
-[tool.setuptools]
-license-files = ["LICENSE"]
 
 [tool.setuptools.dynamic]
 version = {attr = "flint.__version__"}

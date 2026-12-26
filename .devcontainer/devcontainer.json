@@ -20,15 +20,9 @@
     "vscode": {
       "extensions": [
         "tamasfe.even-better-toml",
-        "rust-lang.rust-analyzer",
-        "vadimcn.vscode-lldb",
         "ms-python.python"
       ],
       "settings": {
-        "[rust]": {
-          "editor.defaultFormatter": "rust-lang.rust-analyzer",
-          "editor.formatOnSave": true
-        },
         "terminal.integrated.defaultProfile.linux": "bash"
       }
     }

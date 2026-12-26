@@ -23,14 +23,15 @@ up to 2026-12-26 is in this repo's git log.
 
 **Status:** low priority, no deadlines. numpy-flint runs on numpy 2 only
 (≥ 2.0) and Python 3.11–3.14 (`notes/numpy2-port.md`,
-`notes/casts-byteswap-pickle.md`). **0.4.0 was released on 2026-12-20**
-(PyPI: 24 wheels for cp311–cp314 and an sdist; `notes/release-0.4.0.md`),
-with the backlog's four pre-release bugs fixed (`notes/bug-fixes.md`).
-0.4.1 is ready for release: it fixes division, `*=`, `/=` and the
-conversion of Python operands. Next: release it (`notes/release.md`), then
-monthly maintenance only (`notes/maintenance.md`); the first pass takes
-Python 3.15, then the cibuildwheel `pp*` selector and the workflows' Node 20
-actions (`backlog.md`).
+`notes/casts-byteswap-pickle.md`). **0.4.1 was released on 2026-12-26**
+(PyPI: 24 wheels for cp311–cp314 and an sdist; `notes/release-0.4.1.md`):
+it fixes division, `*=`, `/=` and the conversion of Python operands. Next:
+monthly maintenance (`notes/maintenance.md`); the first pass takes Python
+3.15, then the cibuildwheel `pp*` selector and the workflows' Node 20
+actions. **0.4.2 is prepared**: it fixes the logic bugs in the elementary
+functions (`notes/elementary-functions.md`). Their accuracy is next: a trial
+with the CORE-MATH library works on Linux and Windows
+(`agent/core-math-trial`, `backlog.md`).
 
 ## System layout
 
@@ -43,7 +44,8 @@ actions (`backlog.md`).
   recipes), `test_float16.py`, `test_int_casts.py` (out of range),
   `test_arithmetic.py` (containment of `+ - * /`), `test_operands.py`
   (numbers, huge ints and non-numbers), `test_elementary.py` (`sqrt`,
-  `abs`, and `xfail` tests for the known bugs of the other functions).
+  `abs`, and the extrema, poles and branches of `sin`, `cos`, `tan`, `**`
+  and `arctan2`).
 - `setup.py`, `pyproject.toml` — setuptools build of the extension;
   `pyproject.toml` also holds the cibuildwheel config. `MANIFEST.in`.
 - `docs/` — Sphinx sources (furo theme, hawkmoth for the C API pages);
@@ -63,8 +65,7 @@ actions (`backlog.md`).
   `git-askpass.sh`, which supplies the repo PAT inside it, and
   `gh-wrapper.sh`, baked in as `/usr/local/bin/gh` (the `gh` extra). `Dockerfile.local`
   is flint's own, appended verbatim to the rendered `Dockerfile`: it bakes in
-  uv Pythons 3.11–3.14, and a Rust nightly left over from the crate until
-  jef drops the `rust` extra.
+  uv Pythons 3.11–3.14.
 - `.pi-sessions/` — pi's sessions (gitignored).
 - `notes/` — working notes; `notes/numpy2-port.md` holds the numpy 2 port
   and its Python/numpy matrix (2026-12-12);
@@ -77,6 +78,7 @@ actions (`backlog.md`).
   (2026-12-15);
   `notes/release.md` the release checklist (0.4.x and later);
   `notes/release-0.4.0.md` the 0.4.0 release and its check from PyPI;
+  `notes/release-0.4.1.md` the 0.4.1 release and its check from PyPI;
   `notes/elementary-functions.md` what the elementary functions get wrong,
   and the C math libraries' errors (2026-12-26);
   `notes/maintenance.md` the monthly maintenance checklist.
@@ -100,8 +102,10 @@ and `pyproject.toml` requires `numpy>=2.0` to build and run.
 2026-12-15), classifiers for 3.11–3.14, and cibuildwheel's `build` limited
 to cp311–cp314. Checked on 2026-12-12 with the newest numpy 2 per Python (2.4.6 for 3.11, 2.5.5 for
 3.12–3.14) and with the floor, 2.0.0 (`notes/numpy2-port.md`); again on
-2026-12-14, same versions, 222 tests (`notes/casts-byteswap-pickle.md`), and
-on 2026-12-15, 472 tests (`notes/bug-fixes.md`). The image
+2026-12-14, same versions, 222 tests (`notes/casts-byteswap-pickle.md`), on
+2026-12-15, 472 tests (`notes/bug-fixes.md`), and on 2026-12-26, 663 tests
+(`notes/release-0.4.1.md`), then 792
+(`notes/unsupervised-2026-12-26-elementary-logic.md`). The image
 has uv Pythons 3.11–3.14 (from `Dockerfile.local`). The base image also has a
 system Python 3.12 (`/usr/bin/python3`): don't build against it; use
 `uv venv -p`.
@@ -112,7 +116,7 @@ system Python 3.12 (`/usr/bin/python3`): don't build against it; use
 uv venv -p 3.12 .venv && . .venv/bin/activate          # .venv is gitignored; any of 3.11-3.14
 uv pip install --only-binary numpy "numpy>=2" setuptools pytest
 python setup.py build_ext --inplace                      # .so lands in src/flint/, gitignored
-PYTHONPATH=src python -m pytest tests -q                 # 663 passed, 10 xfailed, 0 warnings
+PYTHONPATH=src python -m pytest tests -q                 # 792 passed, 0 warnings
 ```
 
 Built `.so` files carry the Python tag (`cpython-312`), so builds for two

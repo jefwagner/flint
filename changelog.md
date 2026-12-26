@@ -1,5 +1,58 @@
 # changelog
 
+## 0.4.2 (2026-12-27)
+
+Bug fixes. **C projects that include `flint.h` must be rebuilt against
+0.4.2** to get the fixes to `sin`, `cos`, `tan`, `power` and `atan2`, which
+are in that header.
+
+- `sin` finds a minimum that follows a maximum: `sin` of the interval from
+  0 to 5 left out -1. This went wrong for many intervals wider than pi.
+- `sin` and `cos` find every extremum for large arguments. Below about
+  -1.35e10 they missed some.
+- `sin`, `cos` and `tan` of an interval with an infinite bound give the
+  whole range, and of a single infinity NaN.
+- `tan` finds the pole in an interval barely wider than pi.
+- `**` finds the minimum or the pole at zero: [-1, 1] squared was [1, 1].
+- A negative base with an interval of exponents is always NaN. It wasn't if
+  both ends were integers.
+- `arctan2` is right when y ends at zero. The bounds could be the wrong way
+  round.
+- `flint(-2)**2` is 4, not NaN: `**` takes integers as exact, on either
+  side. `flint(-2)**2.0`, and integers with arrays, are still NaN.
+- Results of `**` with a plain integer can be narrower than before.
+- Building from source needs setuptools 77.0.3 or newer, which pip installs
+  by itself. The old license setting would stop working with newer versions
+  of setuptools, after 2027-02-18.
+
+**Known limits**
+
+- Only `+`, `-`, `*`, `/`, `sqrt` and `abs` are guaranteed to contain the
+  exact result. The other functions no longer miss an extremum or a pole,
+  but rely on the system's math library, whose error can exceed what flint
+  allows for.
+
+## 2026-12-26
+
+Brief: brief-2026-12-26-release-0.4.1.md (TDD session, then pair; Claude
+Code, `agent/2026-12-26-release-0.4.1` and
+`agent/2026-12-26-release-0.4.1-check`)
+
+- Released numpy-flint 0.4.1 (entry below) and checked it from PyPI:
+  wheels on 3.11 and 3.14, the sdist on 3.12, 663 tests passing on each
+  (`notes/release-0.4.1.md`).
+- Deleted `rust/`: the crate lives in `jefwagner/jef-flint`. The container
+  no longer has the Rust nightly.
+- Beyond the brief, by jef's decision: scalar `*=` and `/=` round outward,
+  huge ints raise `OverflowError` everywhere but in `==` and `!=`, and
+  strings aren't parsed as numbers.
+- Checked the elementary functions without changing them
+  (`notes/elementary-functions.md`): logic bugs in `sin`, `cos`, `tan`,
+  `**` and `arctan2`, and C library errors larger than flint allows for.
+  jef-flint has the same open question.
+- Also left in `backlog.md`: `*` and `/` with infinite bounds, in-place
+  operators changing aliased flints, and complex numpy scalars.
+
 ## 0.4.1 (2026-12-26)
 
 Bug fixes. **C projects that include `flint.h` must be rebuilt against

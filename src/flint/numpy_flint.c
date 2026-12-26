@@ -82,6 +82,30 @@ static int pyflint_from_number(PyObject* ob, flint* f) {
     return 1;
 }
 
+/// @brief Convert a Python int to a flint, exactly if a double can hold it
+/// @param ob The python int to convert
+/// @param f A pointer to the flint to set, only written on success
+/// @return 1 if converted, -1 on an error (an OverflowError for an int too big
+///         for a float)
+static int pyflint_from_long(PyObject* ob, flint* f) {
+    int overflow;
+    long long n = PyLong_AsLongLongAndOverflow(ob, &overflow);
+    if (!overflow) {
+        if (n == -1 && PyErr_Occurred()) {
+            return -1;
+        }
+        *f = int_to_flint(n);
+        return 1;
+    }
+    // Too big for a long long: round to a double
+    double d = PyLong_AsDouble(ob);
+    if (d == -1.0 && PyErr_Occurred()) {
+        return -1;
+    }
+    *f = double_to_flint(d);
+    return 1;
+}
+
 /// @brief Convert the operand of an operator to a flint
 /// The same as pyflint_from_number, except that an array with dimensions is
 /// not a number, even with a single element: numpy handles the operation.
@@ -93,6 +117,36 @@ static int pyflint_from_operand(PyObject* ob, flint* f) {
         return 0;
     }
     return pyflint_from_number(ob, f);
+}
+
+/// @brief Convert an operand of ** to a flint
+/// The same as pyflint_from_operand, except that integers are exact, as in the
+/// constructor: a negative base has no real power for the interval around an
+/// integer. Integers are Python ints, numpy integer scalars, and objects that
+/// have an __index__ but no __float__.
+/// @param ob The python object to convert
+/// @param f A pointer to the flint to set, only written on success
+/// @return 1 if converted, 0 if not a number, -1 on an error
+static int pyflint_from_power_operand(PyObject* ob, flint* f) {
+    PyNumberMethods* nb = Py_TYPE(ob)->tp_as_number;
+    if (PyLong_Check(ob)) {
+        return pyflint_from_long(ob, f);
+    }
+    if (PyIndex_Check(ob) && !PyArray_Check(ob) &&
+        (PyArray_IsScalar(ob, Integer) || nb->nb_float == NULL)) {
+        PyObject* N = PyNumber_Index(ob);
+        if (N != NULL) {
+            int ok = pyflint_from_long(N, f);
+            Py_DECREF(N);
+            return ok;
+        }
+        // np.timedelta64 is an np.integer without an integer value
+        if (!PyErr_ExceptionMatches(PyExc_TypeError)) {
+            return -1;
+        }
+        PyErr_Clear();
+    }
+    return pyflint_from_operand(ob, f);
 }
 
 /// @brief A macro that defines function of one variable that returns a bool
@@ -126,14 +180,15 @@ static PyObject* pyflint_##name##_meth(PyObject* self, \
 
 /// @brief A macro that defines functions of two variables that return a flint
 /// @param name the name of the function in the c and pyflint implementation
+/// @param convert the function that converts an operand to a flint
 /// @return The result of c function flint_{name} or Py_NotImplemented
-#define BINARY_FLINT_RETURNER(name) \
+#define BINARY_FLINT_RETURNER(name, convert) \
 static PyObject* pyflint_##name(PyObject* a, PyObject* b) { \
     flint fa = {0.0, 0.0, 0.0}; \
     flint fb = {0.0, 0.0, 0.0}; \
-    int ok = pyflint_from_operand(a, &fa); \
+    int ok = convert(a, &fa); \
     if (ok == 1) { \
-        ok = pyflint_from_operand(b, &fb); \
+        ok = convert(b, &fb); \
     } \
     if (ok < 0) { \
         return NULL; \
@@ -165,14 +220,15 @@ static PyObject* pyflint_##name##_meth(PyObject* self, PyObject* args) { \
 
 /// @brief A macro that defines an inplace operator
 /// @param name the name of the operation in the c and pyflint implementation
+/// @param convert the function that converts an operand to a flint
 /// @return The `a` PyFlint object c func flint_inplace_{name} acting on `obval`
-#define BINARY_FLINT_INPLACE(name) \
+#define BINARY_FLINT_INPLACE(name, convert) \
 static PyObject* pyflint_inplace_##name(PyObject* a, PyObject* b) { \
     flint fb = {0.0, 0.0, 0.0}; \
     if (!PyFlint_Check(a)) { \
         Py_RETURN_NOTIMPLEMENTED; \
     } \
-    int ok = pyflint_from_operand(b, &fb); \
+    int ok = convert(b, &fb); \
     if (ok < 0) { \
         return NULL; \
     } \
@@ -230,8 +286,6 @@ static int pyflint_init(PyObject* self, PyObject* args, PyObject* kwargs) {
     PyObject* O = {0};
     flint* fp = &(((PyFlint*) self)->obval);
     double d;
-    long long n;
-    int overflow;
 
     if (kwargs && PyDict_Size(kwargs)) {
         PyErr_SetString(PyExc_TypeError,
@@ -243,19 +297,7 @@ static int pyflint_init(PyObject* self, PyObject* args, PyObject* kwargs) {
         if (PyArg_ParseTuple(args, "O", &O)) {
             // One argument of an integer type (standard constructor) 
             if (PyLong_Check(O)) {
-                n = PyLong_AsLongLongAndOverflow(O, &overflow);
-                if (!overflow) {
-                    *fp = int_to_flint(n);
-                    return 0;
-                }
-                // Too big for a long long: round to a double, or raise an
-                // OverflowError if it is too big for that as well
-                d = PyLong_AsDouble(O);
-                if (d == -1.0 && PyErr_Occurred()) {
-                    return -1;
-                }
-                *fp = double_to_flint(d);
-                return 0;
+                return pyflint_from_long(O, fp) < 0 ? -1 : 0;
             }
             // One argument of a floating type (standard constructor)
             else if (PyFloat_Check(O)) {
@@ -421,49 +463,49 @@ UNARY_TO_SELF_METHOD(absolute)
 /// @param a The first number/flint
 /// @param b The second number/flint
 /// @return a+b
-BINARY_FLINT_RETURNER(add)
+BINARY_FLINT_RETURNER(add, pyflint_from_operand)
 /// @brief The _sub_ and _rsub_ subtraction method for intervals
 /// @param a The first number/flint
 /// @param b The second number/flint
 /// @return a-b
-BINARY_FLINT_RETURNER(subtract)
+BINARY_FLINT_RETURNER(subtract, pyflint_from_operand)
 /// @brief The _mul_ and _rmul_ multiplication method for intervals
 /// @param a The first number/flint
 /// @param b The second number/flint
 /// @return a*b
-BINARY_FLINT_RETURNER(multiply)
+BINARY_FLINT_RETURNER(multiply, pyflint_from_operand)
 /// @brief The _truediv_ and _rtruediv_ division method for intervals
 /// @param a The first number/flint
 /// @param b The second number/flint
 /// @return a/b
-BINARY_FLINT_RETURNER(divide)
+BINARY_FLINT_RETURNER(divide, pyflint_from_operand)
 /// @brief The _pow_ or _rpow_ operator, evaluate a general power exponential
 /// @param a The base
 /// @param b The exponent
 /// @return The a**b
-BINARY_FLINT_RETURNER(power)
+BINARY_FLINT_RETURNER(power, pyflint_from_power_operand)
 BINARY_TO_TERTIARY(power)
 /// @brief The _iadd_ addition operator for intervals
 /// @param a The first operand, value replaced with a+b
 /// @param b The second operand
-BINARY_FLINT_INPLACE(add)
+BINARY_FLINT_INPLACE(add, pyflint_from_operand)
 /// @brief The _isub_ addition operator for intervals
 /// @param a The first operand, value replaced with a+b
 /// @param b The second operand
-BINARY_FLINT_INPLACE(subtract)
+BINARY_FLINT_INPLACE(subtract, pyflint_from_operand)
 /// @brief The _imul_ addition operator for intervals
 /// @param a The first operand, value replaced with a+b
 /// @param b The second operand
-BINARY_FLINT_INPLACE(multiply)
+BINARY_FLINT_INPLACE(multiply, pyflint_from_operand)
 /// @brief The _itruediv_ addition operator for intervals
 /// @param a The first operand, value replaced with a+b
 /// @param b The second operand
-BINARY_FLINT_INPLACE(divide)
+BINARY_FLINT_INPLACE(divide, pyflint_from_operand)
 /// @brief The _ipow_ operator, evaluate a general power exponential
 /// @param a The base
 /// @param b The exponent
 /// @return The a**b
-BINARY_FLINT_INPLACE(power)
+BINARY_FLINT_INPLACE(power, pyflint_from_power_operand)
 BINARY_TO_TERTIARY_INPLACE(power)
 /// @brief The _float_ function to return a single float from the interval
 /// @param a The flint value
@@ -537,7 +579,7 @@ UNARY_TO_SELF_METHOD(cbrt)
 /// @param a The first PyFlint object
 /// @param b The second PyFlint object
 /// @return The hypotenuse distance of the two intervals sqrt(a^2+b^2)
-BINARY_FLINT_RETURNER(hypot)
+BINARY_FLINT_RETURNER(hypot, pyflint_from_operand)
 BINARY_TO_SELF_METHOD(hypot)
 /// @brief Evaluate the exponential of the interval
 /// @param a The PyFlint object
@@ -608,7 +650,7 @@ UNARY_TO_SELF_METHOD(atan)
 /// @param a The y coordinate PyFlint object
 /// @param b The x coordinate PyFlint object
 /// @return The inverse tangent of the two intervals
-BINARY_FLINT_RETURNER(atan2)
+BINARY_FLINT_RETURNER(atan2, pyflint_from_operand)
 BINARY_TO_SELF_METHOD(atan2)
 /// @brief Evaluate the hyperbolic sine of the interval
 /// @param a The PyFlint object

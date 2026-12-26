@@ -225,9 +225,12 @@ NUMBERS = {
 def test_numeric_operands(x):
     f = flint(1.5)
     d = x.__index__() if isinstance(x, WithIndex) else float(x)
-    for plain, iop in ARITHMETIC.values():
-        assert bits(plain(f, x)) == bits(plain(f, d))
-        assert bits(iop(flint(f), x)) == bits(plain(f, d))
+    for op, (plain, iop) in ARITHMETIC.items():
+        # Only ** takes an integer as exact; the others widen it like a float
+        exact = op == "**" and isinstance(x, (int, np.integer, WithIndex))
+        expected = plain(f, flint(operator.index(x)) if exact else d)
+        assert bits(plain(f, x)) == bits(expected)
+        assert bits(iop(flint(f), x)) == bits(expected)
         assert plain(x, f).v == plain(d, f).v
     for compare in ORDERING + [operator.eq, operator.ne]:
         assert bool(compare(f, x)) == compare(f, d)
@@ -302,9 +305,12 @@ def test_operands_do_not_leak():
         f == "1"
         f == BIG
         f.hypot(2)
+        f ** 1000
+        f ** np.int64(1000)
+        f ** WithIndex()
         g.interval = (1, 2)
         g.interval = [1, 2, 1.5]
-        for fails in (lambda: f + BIG, lambda: f + "1", lambda: f < None,
+        for fails in (lambda: f + BIG, lambda: f ** BIG, lambda: f + "1", lambda: f < None,
                       lambda: f.hypot("1")):
             try:
                 fails()
@@ -325,3 +331,46 @@ def test_operands_do_not_leak():
         tracemalloc.stop()
     # One leaked float per call would be about 120 KB
     assert after - before < 32 * 1024
+
+
+# ---- E. Integer operands of ** are exact ----
+
+@pytest.mark.parametrize("n", [
+    0, 1, 2, 3, -1, -2, -3, 10, True, False, 2**53 - 1, 2**53 + 2, 2**70,
+    np.int8(3), np.int64(2), np.int64(-3), np.uint64(2), np.uint64(2**64 - 1),
+    WithIndex()], ids=lambda n: type(n).__name__
+    + " " + str(operator.index(n)))
+@pytest.mark.parametrize("base", [flint(-2), flint(3), flint(0.5), flint(0)],
+                         ids=repr)
+def test_power_with_integer_exponent(base, n):
+    expected = bits(base**flint(operator.index(n)))
+    assert bits(base**n) == expected
+    f = flint(base)
+    f **= n
+    assert bits(f) == expected
+
+
+@pytest.mark.parametrize("n", [0, 1, 2, -2, 3, True, 2**70])
+def test_power_with_integer_base(n):
+    for exponent in (flint(2), flint(3), flint(-1)):
+        assert bits(n**exponent) == bits(flint(n)**exponent)
+
+
+def test_negative_base_squared():
+    r = flint(-2)**2
+    assert r.a <= 4 <= r.b
+    assert r.v == 4
+
+
+def test_power_with_float_exponent_is_inexact():
+    """A float is widened, and a negative base needs an integer"""
+    for x in (2.0, np.float64(2)):
+        assert math.isnan((flint(-2)**x).v)
+        assert (flint(2)**x).eps > (flint(2)**2).eps
+
+
+def test_other_operators_still_widen_integers():
+    f = flint(3)
+    for op in "+-*/":
+        plain, _ = ARITHMETIC[op]
+        assert bits(plain(f, 2)) == bits(plain(f, 2.0))
