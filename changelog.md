@@ -1,6 +1,25 @@
 # changelog
 
-## 0.4.2 (2026-12-27)
+## 2026-12-26 (0.4.2)
+
+An unsupervised run (`agent/2026-12-26-elementary-logic`), then pair; Claude
+Code.
+
+- Fixed the logic bugs in `sin`, `cos`, `tan`, `**` and `arctan2`. The one
+  in `sin` had been there since 2023: the tests covered every line, but the
+  missing case had no line to cover
+  (`notes/unsupervised-2026-12-26-elementary-logic.md`).
+- Released numpy-flint 0.4.2 (entry below) and checked it from PyPI: wheels
+  on 3.11 and 3.14, the sdist on 3.12, 792 tests passing on each
+  (`notes/release-0.4.2.md`).
+- Tried CORE-MATH, a correctly rounded math library, for `**`, `sin`, `cos`
+  and `cbrt` (branch `agent/core-math-trial`, not merged). It works on Linux
+  and Windows, gives the same bits on both, and takes at most about twice
+  the time on CPUs with FMA instructions.
+- Decided by jef: the next release is 0.5.0, a minor bump, with CORE-MATH
+  for all the math functions, so that they can be guaranteed.
+
+## 0.4.2 (2026-12-26)
 
 Bug fixes. **C projects that include `flint.h` must be rebuilt against
 0.4.2** to get the fixes to `sin`, `cos`, `tan`, `power` and `atan2`, which
