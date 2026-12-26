@@ -41,6 +41,25 @@
   np.complex128(1+5j)` is True, with only numpy's ComplexWarning, because
   `np.complex128` has a `__float__`. A Python `1+5j` is rejected (found
   2026-12-26; left out of 0.4.1 by jef).
+- `sin` misses a minimum that follows a maximum in the same interval:
+  `sin` of [0, 5] gives [-0.959, 1]. Fix this one first: it fails on
+  ordinary inputs. This and the next five entries were found 2026-12-26;
+  details in `notes/elementary-functions.md`, `xfail` tests in
+  `tests/test_elementary.py`.
+- `sin` and `cos` miss extrema below about -1.35e10, and with an infinite
+  bound: the number of periods overflows an `int`.
+- `tan` misses a pole when the width exceeds pi by less than its rounding.
+- `power` misses the minimum or pole inside a base that spans zero, for
+  even or negative exponents: [-1, 1]**2 gives [1, 1].
+- `atan2` gives inverted or too narrow bounds when y's upper bound is 0.
+- The C math library's error can exceed the 2 ULP (1 for logarithms) that
+  flint allows: here for `cbrt`, `log10`, `erfc` and `tanh`, elsewhere for
+  others (`pow` 91 ULP on Windows). Needs a decision on wider margins or a
+  correctly rounded library.
+- `flint(-2)**2` is NaN, because the plain `2` is widened first;
+  `flint(-2)**flint(2)` works. And `np.array([flint(-2)])**2` raises
+  TypeError on numpy 2.5.5, because `np.square` isn't registered (found
+  2026-12-26).
 
 ## Closed
 

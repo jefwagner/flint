@@ -547,6 +547,14 @@ static inline void flint_inplace_divide_scalar(flint* f, double s) {
  * for the arm 64bit and x86 32 and 64 bit, the double precision versions of most math
  * functions had either 1 or 2 ULP of accuracy.
  *
+ * .. caution::
+ *
+ *     Only ``sqrt`` and ``absolute`` are guaranteed to contain the exact result. The
+ *     other functions are approximate for now: the math library can be off by more than
+ *     the 2 ULP (1 ULP for the logarithms) allowed for here, and ``sin``, ``cos``,
+ *     ``tan``, ``power`` and ``atan2`` can miss an extremum or a pole inside the
+ *     interval.
+ *
  * Now lets discuss a naive implementation of the math functions for a flint object. If
  * the function is monotonic,
  *

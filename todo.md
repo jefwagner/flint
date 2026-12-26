@@ -29,7 +29,7 @@ Branch `agent/2026-12-26-release-0.4.1` from `dev`. Never commit
   - Strings are rejected with TypeError in arithmetic and array assignment
     too; 0.4.0 parses them (jef, 2026-12-26).
   - Comparison with numbers, numpy scalars and arrays is unchanged.
-- [ ] 4. Check the elementary functions, without changing them.
+- [x] 4. Check the elementary functions, without changing them.
   - Each logic bug gets a strict xfail test and a backlog entry.
   - ULP errors against mpmath go in `notes/elementary-functions.md` only,
     not in the test suite.

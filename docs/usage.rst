@@ -90,3 +90,7 @@ functions, so you can write:
     right now, ``numpy-flint`` implements most real functions defined in the C99
     ``math.h`` header file, but lacks some of the functions for interacting with
     integers such as ``round``, ``ceil``, ``floor``, and ``fmod``.
+
+    Only ``+``, ``-``, ``*``, ``/``, ``sqrt`` and ``abs`` are guaranteed to contain the
+    exact result. The other functions are approximate for now, see
+    :ref:`what is guaranteed <guaranteed>`.
