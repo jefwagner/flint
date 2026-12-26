@@ -124,18 +124,37 @@ Now you are perhaps satisfied that the interval can represent a number, AND we c
 sure that *any* exact number can be captured in a small interval of only a few *ulp*
 wide. Lets try and satisfy the last criterion: can we guarantee that we can calculate a
 new small interval for all math operations that is guaranteed to hold the *exact* result
-from the *all* numbers contained in the input intervals? Yes, and we do so with the
-first and final term in the name, by 'rounding' the interval after each math operation.
+from the *all* numbers contained in the input intervals? For basic arithmetic, yes, and
+we do so with the first and final term in the name, by 'rounding' the interval after
+each math operation.
 For all continuous functions, an interval in the input will map to an interval in the
 result, with the endpoints of the interval OR the extrema of the function mapping to the
 endpoints of the resulting interval. The IEEE-754 standard for floating point numbers
-requires that the result of all math operations be within 1 *ulp* of the exact result
-for exact inputs. This means if we round the lower boundary down by 1 *ulp* and round
-the upper boundary up by 1 *ulp* we can guarantee that the resulting interval will
-contain the exact result of *all* possible values in the input interval. This can grow
-the interval as more and more operations are performed, but this can be a be thought of
-as capturing the growing uncertainty of the final result from using floating point
-numbers in the first place.
+requires that the results of addition, subtraction, multiplication, division and the
+square root be within half a *ulp* of the exact result for exact inputs. This means if
+we round the lower boundary down by 1 *ulp* and round the upper boundary up by 1 *ulp*
+we can guarantee that the resulting interval will contain the exact result of *all*
+possible values in the input interval. This can grow the interval as more and more
+operations are performed, but this can be a be thought of as capturing the growing
+uncertainty of the final result from using floating point numbers in the first place.
+
+.. _guaranteed:
+
+What is guaranteed
+^^^^^^^^^^^^^^^^^^
+
+The result is guaranteed to contain the exact value for ``+``, ``-``, ``*``, ``/``,
+``sqrt`` and ``abs``. For ``*`` and ``/``, this needs operands with finite bounds.
+
+The other math functions (``sin``, ``exp``, ``log``, ``**`` and so on) are approximate
+for now, for two reasons:
+
+* IEEE-754 doesn't require any accuracy from them, and the math libraries don't promise
+  any. Flints allow for an error of 2 *ulp* (1 *ulp* for the logarithms), which is
+  usually enough, but not always.
+* Some of them miss a minimum, maximum or pole inside the input interval. For example,
+  ``sin`` of the interval from 0 to 5 leaves out -1, and an interval around zero raised
+  to the power ``flint(2)`` leaves out 0.
 
 References
 ----------

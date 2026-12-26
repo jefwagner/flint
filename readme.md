@@ -2,11 +2,11 @@
 
 This package implements a rounded **fl**oating point **int**ervals or `flint` data-type
 in python and NumPy. The floating point interval type contains a pair of numbers that
-define the endpoint of an interval, and the exact value of a computation always lies
-somewhere in that interval. This type addresses one shortcoming of floating point
-numbers: equality comparisons. For this package, the equality operator for flints is
-implemented such that any overlap of the interval will be treated as equal, and should
-be though of as 'could be equal'.
+define the endpoint of an interval, and the exact value of a computation lies somewhere
+in that interval (see [below](#what-is-guaranteed) for which operations). This type
+addresses one shortcoming of floating point numbers: equality comparisons. For this
+package, the equality operator for flints is implemented such that any overlap of the
+interval will be treated as equal, and should be though of as 'could be equal'.
 
 To use in python, import the flint package and declare the number as a flint type.
 ```py
@@ -35,6 +35,16 @@ b = flint(0.6)
 # This evaluates to True
 print( np.sum(a) == b )
 ```
+
+### What is guaranteed
+
+The result is guaranteed to contain the exact value for `+`, `-`, `*`, `/`, `sqrt` and
+`abs`. For `*` and `/`, this needs operands with finite bounds.
+
+The other math functions (`sin`, `exp`, `log`, `**` and so on) are approximate for now.
+Their intervals usually contain the exact value, but they rely on the accuracy of your
+system's math library, and some miss a minimum, maximum or pole inside a wide interval:
+`sin` of the interval from 0 to 5 leaves out -1, for example.
 
 Further useage examples as well as a full API can be found on the [project homepage](https://jefwagner.github.io/flint/)
 

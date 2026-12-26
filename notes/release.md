@@ -26,7 +26,7 @@ redoing.
 
 4. **[agent] Version.** On an `agent/*` branch from `dev`, set
    `__version__` in `src/flint/__init__.py` (`pyproject.toml` reads it from
-   there). 0.4.0 is already set on `dev`.
+   there).
 5. **[agent] Checks.** The pytest recipe in `AGENTS.md` on every supported
    Python with the newest numpy 2, and on numpy 2.0.0
    (`notes/maintenance.md` has the matrix). `cibuildwheel

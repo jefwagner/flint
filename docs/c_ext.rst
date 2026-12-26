@@ -12,7 +12,7 @@ requirement to your ``pyproject.toml`` file.
 .. code-block:: toml
 
     [build-system]
-    requires = ["setuptools>=61","oldest-supported-numpy","numpy-flint>=0.3.3"]
+    requires = ["setuptools>=61","numpy>=2.0","numpy-flint>=0.4.1"]
     build-backend = "setuptools.build_meta"
 
 Second, you will need to add the ``flint`` include directory to your extension settings
