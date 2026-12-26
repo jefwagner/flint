@@ -4,9 +4,11 @@
 
 **flint** is a rounded floating-point interval type for Python and NumPy,
 published on PyPI as `numpy-flint`. A flint holds a lower and upper bound
-that are guaranteed to contain the exact result of a computation; every
-operation rounds the bounds outward by one ULP. It began as part of jefscad,
-which decided against it as it developed, so flint now stands alone.
+that are guaranteed to contain the exact result of `+ - * /`, `sqrt` and
+`abs`, by rounding the bounds outward by one ULP. The other functions are
+approximate for now (`notes/elementary-functions.md`). It began as part of
+jefscad, which decided against it as it developed, so flint now stands
+alone.
 
 It exists to make floating-point equality meaningful: `flint(0.2)*3 ==
 flint(0.6)` is true because equality means the intervals overlap ("could be
@@ -23,10 +25,12 @@ up to 2026-12-26 is in this repo's git log.
 (≥ 2.0) and Python 3.11–3.14 (`notes/numpy2-port.md`,
 `notes/casts-byteswap-pickle.md`). **0.4.0 was released on 2026-12-20**
 (PyPI: 24 wheels for cp311–cp314 and an sdist; `notes/release-0.4.0.md`),
-with the backlog's four pre-release bugs fixed (`notes/bug-fixes.md`, 472
-tests). Next: monthly maintenance only (`notes/maintenance.md`); the first
-pass takes Python 3.15, then the cibuildwheel `pp*` selector, the workflows'
-Node 20 actions and `docs/c_ext.rst` (`backlog.md`).
+with the backlog's four pre-release bugs fixed (`notes/bug-fixes.md`).
+0.4.1 is ready for release: it fixes division, `*=`, `/=` and the
+conversion of Python operands. Next: release it (`notes/release.md`), then
+monthly maintenance only (`notes/maintenance.md`); the first pass takes
+Python 3.15, then the cibuildwheel `pp*` selector and the workflows' Node 20
+actions (`backlog.md`).
 
 ## System layout
 
@@ -36,7 +40,10 @@ Node 20 actions and `docs/c_ext.rst` (`backlog.md`).
 - `tests/` — pytest suite for the extension: `test_flint.py` (the original
   56), `test_casts.py` (flint → builtin casts), `test_byteswap.py`,
   `test_pickle.py`, `test_hash.py`, `test_state.py` (leaks, reduce
-  recipes), `test_float16.py`, `test_int_casts.py` (out of range).
+  recipes), `test_float16.py`, `test_int_casts.py` (out of range),
+  `test_arithmetic.py` (containment of `+ - * /`), `test_operands.py`
+  (numbers, huge ints and non-numbers), `test_elementary.py` (`sqrt`,
+  `abs`, and `xfail` tests for the known bugs of the other functions).
 - `setup.py`, `pyproject.toml` — setuptools build of the extension;
   `pyproject.toml` also holds the cibuildwheel config. `MANIFEST.in`.
 - `docs/` — Sphinx sources (furo theme, hawkmoth for the C API pages);
@@ -70,6 +77,8 @@ Node 20 actions and `docs/c_ext.rst` (`backlog.md`).
   (2026-12-15);
   `notes/release.md` the release checklist (0.4.x and later);
   `notes/release-0.4.0.md` the 0.4.0 release and its check from PyPI;
+  `notes/elementary-functions.md` what the elementary functions get wrong,
+  and the C math libraries' errors (2026-12-26);
   `notes/maintenance.md` the monthly maintenance checklist.
 - `test.ipynb` — jef's scratch notebook.
 - `CLAUDE.md` — imports this file for Claude Code.
@@ -103,7 +112,7 @@ system Python 3.12 (`/usr/bin/python3`): don't build against it; use
 uv venv -p 3.12 .venv && . .venv/bin/activate          # .venv is gitignored; any of 3.11-3.14
 uv pip install --only-binary numpy "numpy>=2" setuptools pytest
 python setup.py build_ext --inplace                      # .so lands in src/flint/, gitignored
-PYTHONPATH=src python -m pytest tests -q                 # 472 passed, 0 warnings
+PYTHONPATH=src python -m pytest tests -q                 # 663 passed, 10 xfailed, 0 warnings
 ```
 
 Built `.so` files carry the Python tag (`cpython-312`), so builds for two
