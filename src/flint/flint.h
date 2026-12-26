@@ -660,38 +660,57 @@ static inline flint flint_##fname(flint f) { \
     return _f; \
 }
 
+/**
+ * The corners of the box of bases and exponents hold the extremes for a base that isn't
+ * negative. A negative base only has a real power for an integer exponent, so there the
+ * exponent has to be a single integer, and the result is NaN otherwise. If the base also
+ * contains zero, the minimum of an even power, or the pole of a negative one, is inside
+ * the interval instead of at the corners.
+ */
 static inline flint flint_power(flint f1, flint f2) {
-    double aa = pow(f1.a, f2.a);
-    double ab = pow(f1.a, f2.b);
-    double ba = pow(f1.b, f2.a);
-    double bb = pow(f1.b, f2.b);
+    double n = f2.a;
+    int is_integer = (f2.a == f2.b) && isfinite(n) && (floor(n) == n);
+    int is_even = is_integer && (fmod(n, 2.0) == 0);
+    // A lower bound of -0.0 would put the pole on the wrong side
+    double a = (f1.a == 0) ? 0.0 : f1.a;
+    double b = f1.b;
+    double aa = pow(a, f2.a);
+    double ab = pow(a, f2.b);
+    double ba = pow(b, f2.a);
+    double bb = pow(b, f2.b);
     double v = pow(f1.v, f2.v);
     flint ret = {0.0, 0.0, 0.0};
-    if (isnan(aa) || isnan(ab) || isnan(ba) || isnan(bb) || isnan(v)) {
+    if (isnan(aa) || isnan(ab) || isnan(ba) || isnan(bb) || isnan(v) ||
+        (a < 0 && !is_integer)) {
         v = NAN;
         ret.a = v; ret.b = v; ret.v = v;
-    } else {
-        ret.a = nextafter(nextafter(min4(aa,ab,ba,bb),-INFINITY),-INFINITY);
-        ret.b = nextafter(nextafter(max4(aa,ab,ba,bb),INFINITY),INFINITY);
-        ret.v = v;
+        return ret;
+    }
+    ret.a = nextafter(nextafter(min4(aa,ab,ba,bb),-INFINITY),-INFINITY);
+    ret.b = nextafter(nextafter(max4(aa,ab,ba,bb),INFINITY),INFINITY);
+    ret.v = v;
+    if (is_integer && a <= 0 && b >= 0) {
+        if (n > 0 && is_even) {
+            ret.a = 0.0;
+        } else if (n < 0 && is_even) {
+            ret.b = INFINITY;
+        } else if (n < 0) {
+            // The pole goes to -inf below zero, and to inf above it
+            if (a < 0 || b == 0) {
+                ret.a = -INFINITY;
+            }
+            if (b > 0 || a == 0) {
+                ret.b = INFINITY;
+            } else {
+                ret.b = nextafter(nextafter(aa,INFINITY),INFINITY);
+            }
+        }
     }
     return ret;
 }
 
 static inline void flint_inplace_power(flint* f1, flint f2) {
-    double aa = pow(f1->a, f2.a);
-    double ab = pow(f1->a, f2.b);
-    double ba = pow(f1->b, f2.a);
-    double bb = pow(f1->b, f2.b);
-    double v = pow(f1->v, f2.v);
-    if (isnan(aa) || isnan(ab) || isnan(ba) || isnan(bb) || isnan(v)) {
-        v = NAN;
-        f1->a = v; f1->b = v; f1->v = v;
-    } else {
-        f1->a = nextafter(nextafter(min4(aa,ab,ba,bb),-INFINITY),-INFINITY);
-        f1->b = nextafter(nextafter(max4(aa,ab,ba,bb),INFINITY),INFINITY);
-        f1->v = v;
-    }
+    *f1 = flint_power(*f1, f2);
 }
 
 static inline flint flint_absolute(flint f) {

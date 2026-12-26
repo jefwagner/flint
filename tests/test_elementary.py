@@ -227,20 +227,93 @@ def test_tan_infinite_and_nan():
         assert math.isnan(r.a) and math.isnan(r.b) and math.isnan(r.v)
 
 
-@pytest.mark.xfail(strict=True, reason="power only looks at the bounds, and "
-                                       "misses the minimum at a zero base")
+def power(base, n):
+    """base**n, after checking that **= gives the same"""
+    r = base**flint(n)
+    f = flint(base)
+    f **= flint(n)
+    assert repr((f.a, f.b, f.v)) == repr((r.a, r.b, r.v))
+    return r
+
+
 def test_even_power_of_interval_around_zero():
-    r = make(-1, 1)**flint(2)
-    assert r.a <= 0 <= r.b
+    r = power(make(-1, 1), 2)
+    assert r.a == 0
+    assert 1 <= r.b <= up2(1)
 
 
-@pytest.mark.xfail(strict=True, reason="power only looks at the bounds, and "
-                                       "misses the pole at a zero base")
 @pytest.mark.parametrize("n, lower", [(-1, -INF), (-2, 1.0)])
 def test_negative_power_of_interval_around_zero(n, lower):
-    r = make(-1, 1)**flint(n)
+    r = power(make(-1, 1), n)
     assert r.a <= lower
     assert r.b == INF
+
+
+@pytest.mark.parametrize("a, b, n, lower, upper", [
+    (-1, 0.0, -1, -INF, -1), (-1, -0.0, -1, -INF, -1),
+    (0.0, 1, -1, 1, INF), (-0.0, 1, -1, 1, INF),
+    (-2, 0.0, -2, 0.25, INF), (-0.0, 2, -2, 0.25, INF),
+    (-2, 0.0, 2, 0, 4), (-0.0, 2, 3, 0, 8), (-2, 0.0, 3, -8, 0),
+    (-2, 3, 0, 1, 1), (-INF, 1, 2, 0, INF), (-INF, INF, 3, -INF, INF),
+])
+def test_integer_power_touching_zero(a, b, n, lower, upper):
+    r = power(make(a, b, b), n)
+    assert down2(down2(lower)) <= r.a <= lower
+    assert upper <= r.b <= up2(up2(upper))
+
+
+# The C library may be off by some ULP, and differs per platform
+SLACK = Fraction(1000, 2**53)
+
+
+def test_integer_power_random_intervals():
+    rng = random.Random(7)
+    for _ in range(SAMPLES):
+        n = rng.randint(-5, 6)
+        scale = 2.0**rng.randint(-60, 60)
+        a, b = sorted(rng.uniform(-1, 1) * scale for _ in range(2))
+        a, b = rng.choice([(a, b), (a, b), (min(a, -b), 0.0), (0.0, abs(b))])
+        a, b = min(a, b), max(a, b)
+        r = power(make(a, b), n)
+        assert r.a <= r.b
+        points = [a, b, *(rng.uniform(a, b) for _ in range(5))]
+        if a <= 0 <= b:
+            points += [0.0, a * 1e-9, b * 1e-9]
+        for p in points:
+            if p == 0 and n < 0:
+                # The pole is reached from each side that has points
+                assert b == 0 or r.b == INF
+                assert a == 0 or (r.a == -INF if n % 2 else r.b == INF)
+                continue
+            exact = Fraction(p)**n
+            slack = abs(exact) * SLACK
+            assert r.a == -INF or Fraction(r.a) <= exact + slack, (a, b, n)
+            assert r.b == INF or exact - slack <= Fraction(r.b), (a, b, n)
+
+
+def test_power_of_nonnegative_base_random_intervals():
+    rng = random.Random(8)
+    for _ in range(SAMPLES):
+        a, b = sorted(rng.uniform(0, 4) for _ in range(2))
+        a = rng.choice([a, a, 0.0, -0.0])
+        c, d = sorted(rng.uniform(-4, 4) for _ in range(2))
+        r = make(a, b)**make(c, d)
+        for _ in range(5):
+            p, q = rng.uniform(a, b), rng.uniform(c, d)
+            if p > 0:
+                exact = p**q
+                assert r.a <= exact * (1 + 1e-12)
+                assert exact * (1 - 1e-12) <= r.b
+        if a == 0 and c < 0:
+            assert r.b == INF
+
+
+@pytest.mark.parametrize("n", [make(1.5, 1.5), make(2, 3), make(1.9, 2.1)],
+                         ids=["1.5", "[2, 3]", "[1.9, 2.1]"])
+def test_negative_base_needs_an_exact_integer(n):
+    for base in (make(-2, -1), make(-1, 1), make(-1, 0)):
+        r = base**n
+        assert math.isnan(r.a) and math.isnan(r.b) and math.isnan(r.v)
 
 
 @pytest.mark.xfail(strict=True, reason="atan2(+0, x < 0) is +pi, where the "
