@@ -23,14 +23,13 @@ up to 2026-12-26 is in this repo's git log.
 
 **Status:** low priority, no deadlines. numpy-flint runs on numpy 2 only
 (≥ 2.0) and Python 3.11–3.14 (`notes/numpy2-port.md`,
-`notes/casts-byteswap-pickle.md`). **0.4.0 was released on 2026-12-20**
-(PyPI: 24 wheels for cp311–cp314 and an sdist; `notes/release-0.4.0.md`),
-with the backlog's four pre-release bugs fixed (`notes/bug-fixes.md`).
-0.4.1 is ready for release: it fixes division, `*=`, `/=` and the
-conversion of Python operands. Next: release it (`notes/release.md`), then
-monthly maintenance only (`notes/maintenance.md`); the first pass takes
-Python 3.15, then the cibuildwheel `pp*` selector and the workflows' Node 20
-actions (`backlog.md`).
+`notes/casts-byteswap-pickle.md`). **0.4.1 was released on 2026-12-26**
+(PyPI: 24 wheels for cp311–cp314 and an sdist; `notes/release-0.4.1.md`):
+it fixes division, `*=`, `/=` and the conversion of Python operands. Next:
+monthly maintenance (`notes/maintenance.md`); the first pass takes Python
+3.15, then the cibuildwheel `pp*` selector and the workflows' Node 20
+actions. After that, the logic bugs in the elementary functions, `sin`
+first (`notes/elementary-functions.md`, `backlog.md`).
 
 ## System layout
 
@@ -63,8 +62,7 @@ actions (`backlog.md`).
   `git-askpass.sh`, which supplies the repo PAT inside it, and
   `gh-wrapper.sh`, baked in as `/usr/local/bin/gh` (the `gh` extra). `Dockerfile.local`
   is flint's own, appended verbatim to the rendered `Dockerfile`: it bakes in
-  uv Pythons 3.11–3.14, and a Rust nightly left over from the crate until
-  jef drops the `rust` extra.
+  uv Pythons 3.11–3.14.
 - `.pi-sessions/` — pi's sessions (gitignored).
 - `notes/` — working notes; `notes/numpy2-port.md` holds the numpy 2 port
   and its Python/numpy matrix (2026-12-12);
@@ -77,6 +75,7 @@ actions (`backlog.md`).
   (2026-12-15);
   `notes/release.md` the release checklist (0.4.x and later);
   `notes/release-0.4.0.md` the 0.4.0 release and its check from PyPI;
+  `notes/release-0.4.1.md` the 0.4.1 release and its check from PyPI;
   `notes/elementary-functions.md` what the elementary functions get wrong,
   and the C math libraries' errors (2026-12-26);
   `notes/maintenance.md` the monthly maintenance checklist.
@@ -100,8 +99,9 @@ and `pyproject.toml` requires `numpy>=2.0` to build and run.
 2026-12-15), classifiers for 3.11–3.14, and cibuildwheel's `build` limited
 to cp311–cp314. Checked on 2026-12-12 with the newest numpy 2 per Python (2.4.6 for 3.11, 2.5.5 for
 3.12–3.14) and with the floor, 2.0.0 (`notes/numpy2-port.md`); again on
-2026-12-14, same versions, 222 tests (`notes/casts-byteswap-pickle.md`), and
-on 2026-12-15, 472 tests (`notes/bug-fixes.md`). The image
+2026-12-14, same versions, 222 tests (`notes/casts-byteswap-pickle.md`), on
+2026-12-15, 472 tests (`notes/bug-fixes.md`), and on 2026-12-26, 663 tests
+(`notes/release-0.4.1.md`). The image
 has uv Pythons 3.11–3.14 (from `Dockerfile.local`). The base image also has a
 system Python 3.12 (`/usr/bin/python3`): don't build against it; use
 `uv venv -p`.

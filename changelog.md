@@ -1,5 +1,26 @@
 # changelog
 
+## 2026-12-26
+
+Brief: brief-2026-12-26-release-0.4.1.md (TDD session, then pair; Claude
+Code, `agent/2026-12-26-release-0.4.1` and
+`agent/2026-12-26-release-0.4.1-check`)
+
+- Released numpy-flint 0.4.1 (entry below) and checked it from PyPI:
+  wheels on 3.11 and 3.14, the sdist on 3.12, 663 tests passing on each
+  (`notes/release-0.4.1.md`).
+- Deleted `rust/`: the crate lives in `jefwagner/jef-flint`. The container
+  no longer has the Rust nightly.
+- Beyond the brief, by jef's decision: scalar `*=` and `/=` round outward,
+  huge ints raise `OverflowError` everywhere but in `==` and `!=`, and
+  strings aren't parsed as numbers.
+- Checked the elementary functions without changing them
+  (`notes/elementary-functions.md`): logic bugs in `sin`, `cos`, `tan`,
+  `**` and `arctan2`, and C library errors larger than flint allows for.
+  jef-flint has the same open question.
+- Also left in `backlog.md`: `*` and `/` with infinite bounds, in-place
+  operators changing aliased flints, and complex numpy scalars.
+
 ## 0.4.1 (2026-12-26)
 
 Bug fixes. **C projects that include `flint.h` must be rebuilt against
