@@ -2,13 +2,13 @@
 
 Checked 2026-12-26 for 0.4.1, on flint's C code as of `1ced8e1`, where
 these functions are the same as in 0.4.0. **The logic bugs were fixed later
-that day** (not in 0.4.1); the accuracy was not. In short:
+that day** (0.4.2). **The accuracy was solved after that** (0.5.0), with
+CORE-MATH (`notes/core-math.md`): in the Python package, every function is
+now covered by the guarantee. For `*` and `/` the operands need finite
+bounds (`backlog.md`).
 
-- **Covered by the guarantee:** `+ - * /`, `sqrt` and `abs`. For `*` and
-  `/` the operands need finite bounds (`backlog.md`).
-- **Approximate for now:** every other function. They rely on the C math
-  library being within 2 ULP (1 ULP for the logarithms), which no platform
-  promises.
+The accuracy figures below are about the C math libraries. They still apply
+to C programs that include `flint.h`, and to builds without CORE-MATH.
 
 ## The logic now
 
@@ -152,11 +152,11 @@ What the platforms document:
 The wheels load the platform's own math library, so the error depends on
 the user's system, not on the build.
 
-## For a fix
+## The fix
 
-- Accuracy still needs a decision: a wider margin per function, sized from the
-  published worst cases (`power` on Windows would need about 100 ULP), or
-  bundling a correctly rounded library such as CORE-MATH (not looked into).
+- Done for the Python package, by bundling CORE-MATH. The alternative was a
+  wider margin per function, sized from the published worst cases (`power`
+  on Windows would need about 100 ULP).
 - jef-flint has the same open question for its Rust functions.
 
 ## Method

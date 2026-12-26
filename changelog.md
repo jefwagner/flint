@@ -1,5 +1,24 @@
 # changelog
 
+## 0.5.0 (unreleased)
+
+**Every math function is now guaranteed to contain the exact result**, not
+only `+ - * /`, `sqrt` and `abs`.
+
+- The math functions and `**` come from CORE-MATH, a correctly rounded math
+  library that is part of the package, instead of the system's. The bounds
+  are 1 ULP from the rounded result; most functions had 2. Results are the
+  same on every platform.
+- This fixes intervals that left out the exact value, such as those of
+  `cbrt`, `log10` and `tanh` on Linux, `**` on Windows, and `sin` of huge
+  arguments.
+- Speed, on CPUs with FMA instructions: about half of the functions are
+  faster, the slowest take 1.4 times as long. Older CPUs: up to 3 times.
+- **No wheels for 32-bit Windows any more.** A 32-bit build from source
+  works, with the system's math library, and is approximate as before.
+- Building from source on Windows needs Clang.
+- C programs that include `flint.h` don't change: they use the C library.
+
 ## 2026-12-26 (0.4.2)
 
 An unsupervised run (`agent/2026-12-26-elementary-logic`), then pair; Claude

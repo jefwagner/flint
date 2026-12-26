@@ -4,9 +4,10 @@
 
 **flint** is a rounded floating-point interval type for Python and NumPy,
 published on PyPI as `numpy-flint`. A flint holds a lower and upper bound
-that are guaranteed to contain the exact result of `+ - * /`, `sqrt` and
-`abs`, by rounding the bounds outward by one ULP. The other functions are
-approximate for now (`notes/elementary-functions.md`). It began as part of
+that are guaranteed to contain the exact result of the arithmetic and of
+every math function, by rounding the bounds outward by one ULP. For the math
+functions that takes a correctly rounded library, CORE-MATH, which is
+vendored (`notes/core-math.md`). It began as part of
 jefscad, which decided against it as it developed, so flint now stands
 alone.
 
@@ -26,9 +27,8 @@ up to 2026-12-26 is in this repo's git log.
 `notes/casts-byteswap-pickle.md`). **0.4.2 was released on 2026-12-26**
 (PyPI: 24 wheels for cp311–cp314 and an sdist; `notes/release-0.4.2.md`):
 it fixes the logic bugs in `sin`, `cos`, `tan`, `**` and `arctan2`. **Next is
-0.5.0:** a vendored, correctly rounded math library, CORE-MATH, so that the
-guarantee covers every math function. A trial with four functions works on
-Linux and Windows (branch `agent/core-math-trial`, `backlog.md`). After that,
+releasing 0.5.0**, which extends the guarantee to every math function with
+CORE-MATH, after a check on Windows and macOS (`backlog.md`). After that,
 monthly maintenance (`notes/maintenance.md`): Python 3.15, then the
 cibuildwheel `pp*` selector and the workflows' Node 20 actions.
 
@@ -44,7 +44,11 @@ cibuildwheel `pp*` selector and the workflows' Node 20 actions.
   `test_arithmetic.py` (containment of `+ - * /`), `test_operands.py`
   (numbers, huge ints and non-numbers), `test_elementary.py` (`sqrt`,
   `abs`, and the extrema, poles and branches of `sin`, `cos`, `tan`, `**`
-  and `arctan2`).
+  and `arctan2`), `test_core_math.py` (exact results from mpmath in
+  `core_math_cases.txt`, and checksums), `test_header.py` (`flint.h` in a C
+  program).
+- `vendor/core-math/` — the math functions, from CORE-MATH. **Don't edit the
+  function folders by hand:** `tools/vendor.py` writes them (its README).
 - `setup.py`, `pyproject.toml` — setuptools build of the extension;
   `pyproject.toml` also holds the cibuildwheel config. `MANIFEST.in`.
 - `docs/` — Sphinx sources (furo theme, hawkmoth for the C API pages);
@@ -81,8 +85,11 @@ cibuildwheel `pp*` selector and the workflows' Node 20 actions.
   and 0.4.2;
   `notes/elementary-functions.md` how the elementary functions find their
   bounds, the bugs they had, and the C math libraries' errors (2026-12-26);
+  `notes/core-math.md` CORE-MATH in flint: how it works, speed, checks;
   `notes/unsupervised-2026-12-26-elementary-logic.md` the run that fixed
   those bugs, and `notes/goal-2026-12-26-elementary-logic.md` its goal;
+  `notes/unsupervised-2026-12-26-core-math.md` and
+  `notes/goal-2026-12-26-core-math.md` the same for the CORE-MATH run;
   `notes/maintenance.md` the monthly maintenance checklist.
 - `test.ipynb` — jef's scratch notebook.
 - `CLAUDE.md` — imports this file for Claude Code.
@@ -106,7 +113,8 @@ to cp311–cp314. Checked on 2026-12-12 with the newest numpy 2 per Python (2.4.
 3.12–3.14) and with the floor, 2.0.0 (`notes/numpy2-port.md`); again on
 2026-12-14, same versions, 222 tests (`notes/casts-byteswap-pickle.md`), on
 2026-12-15, 472 tests (`notes/bug-fixes.md`), and on 2026-12-26, 663 tests
-(`notes/release-0.4.1.md`), then 792 (`notes/release-0.4.2.md`). The image
+(`notes/release-0.4.1.md`), then 792 (`notes/release-0.4.2.md`) and
+863 (`notes/core-math.md`). The image
 has uv Pythons 3.11–3.14 (from `Dockerfile.local`). The base image also has a
 system Python 3.12 (`/usr/bin/python3`): don't build against it; use
 `uv venv -p`.
@@ -117,7 +125,7 @@ system Python 3.12 (`/usr/bin/python3`): don't build against it; use
 uv venv -p 3.12 .venv && . .venv/bin/activate          # .venv is gitignored; any of 3.11-3.14
 uv pip install --only-binary numpy "numpy>=2" setuptools pytest
 python setup.py build_ext --inplace                      # .so lands in src/flint/, gitignored
-PYTHONPATH=src python -m pytest tests -q                 # 792 passed, 0 warnings
+PYTHONPATH=src python -m pytest tests -q                 # 863 passed, 0 warnings
 ```
 
 Built `.so` files carry the Python tag (`cpython-312`), so builds for two

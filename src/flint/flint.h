@@ -560,9 +560,11 @@ static inline void flint_inplace_divide_scalar(flint* f, double s) {
  *
  * .. caution::
  *
- *     Only ``sqrt`` and ``absolute`` are guaranteed to contain the exact result. The
- *     other functions are approximate for now: the math library can be off by more than
- *     the 2 ULP (1 ULP for the logarithms) allowed for here.
+ *     In a C program that includes this file, only ``sqrt`` and ``absolute`` are
+ *     guaranteed to contain the exact result. The other functions are approximate: the C
+ *     math library can be off by more than the 2 ULP (1 ULP for the logarithms) allowed
+ *     for here. The python package uses a correctly rounded math library instead, and
+ *     there all of them are guaranteed, with a margin of 1 ULP.
  *
  * Now lets discuss a naive implementation of the math functions for a flint object. If
  * the function is monotonic,

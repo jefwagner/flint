@@ -93,8 +93,8 @@ if USE_CORE_MATH:
     extension.define_macros.append(('FLINT_CORE_MATH', '1'))
     extension.include_dirs.append(CORE_MATH)
     # The headers, and the sources too: the _fma.c files include the others
-    extension.depends += sorted(glob.glob(f'{CORE_MATH}/**/*.[ch]',
-                                          recursive=True))
+    extension.depends += sorted(glob.glob(f'{CORE_MATH}/*.h')
+                                + glob.glob(f'{CORE_MATH}/*/*.[ch]'))
     if not USE_CLANG_CL:
         extension.sources += core_math_sources
         # Fused operations that aren't in the source would change the results

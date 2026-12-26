@@ -143,13 +143,28 @@ uncertainty of the final result from using floating point numbers in the first p
 What is guaranteed
 ^^^^^^^^^^^^^^^^^^
 
-The result is guaranteed to contain the exact value for ``+``, ``-``, ``*``, ``/``,
-``sqrt`` and ``abs``. For ``*`` and ``/``, this needs operands with finite bounds.
+The result is guaranteed to contain the exact value, for the arithmetic (``+``, ``-``,
+``*``, ``/``, ``**``) and for all the math functions (``sqrt``, ``sin``, ``exp``, ``log``
+and so on). For ``*`` and ``/``, this needs operands with finite bounds.
 
-The other math functions (``sin``, ``exp``, ``log``, ``**`` and so on) are approximate
-for now. IEEE-754 doesn't require any accuracy from them, and the math libraries don't
-promise any. Flints allow for an error of 2 *ulp* (1 *ulp* for the logarithms), which is
-usually enough, but not always.
+IEEE-754 doesn't require any accuracy from functions like ``sin``, and the systems' math
+libraries don't promise any. So flints have their own: `CORE-MATH
+<https://core-math.gitlabpages.inria.fr/>`_, which returns the floating point number that
+is the closest to the exact result. The exact result is then less than 1 *ulp* away, and
+the results are the same on every platform.
+
+The system's math library is still used in two cases, where the math functions other than
+``sqrt`` are approximate. Flints then allow for an error of 2 *ulp* (1 *ulp* for the
+logarithms), which is usually enough, but not always.
+
+* A C program that includes ``flint.h``.
+* A build from source for a 32-bit system, or with ``FLINT_SYSTEM_MATH=1`` in the
+  environment.
+
+``flint.numpy_flint._math_library`` tells which library is in use.
+
+Building from source on Windows needs Clang, because Microsoft's compiler can't compile
+CORE-MATH: add "C++ Clang Compiler for Windows" in the Visual Studio Installer.
 
 A negative number only has a real power for an integer exponent. An integer after ``**``
 is taken as exact, so ``flint(-2)**2`` is 4, but a float is widened to an interval as

@@ -38,12 +38,13 @@ print( np.sum(a) == b )
 
 ### What is guaranteed
 
-The result is guaranteed to contain the exact value for `+`, `-`, `*`, `/`, `sqrt` and
-`abs`. For `*` and `/`, this needs operands with finite bounds.
+The result is guaranteed to contain the exact value, for the arithmetic (`+`, `-`, `*`,
+`/`, `**`) and for all the math functions (`sqrt`, `sin`, `exp`, `log` and so on). For `*`
+and `/`, this needs operands with finite bounds.
 
-The other math functions (`sin`, `exp`, `log`, `**` and so on) are approximate for now.
-Their intervals usually contain the exact value, but they rely on the accuracy of your
-system's math library.
+The math functions come from [CORE-MATH](https://core-math.gitlabpages.inria.fr/), a
+library that rounds correctly, and give the same results on every platform. A build for a
+32-bit system uses the system's math library instead, and there they are approximate.
 
 Further useage examples as well as a full API can be found on the [project homepage](https://jefwagner.github.io/flint/)
 

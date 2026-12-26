@@ -36,9 +36,11 @@ redoing.
    version and what changed since the last release. jef merges the branch
    into `dev` by PR.
 7. **[jef, host] Dry-run the wheels.** Run the Build workflow by hand
-   (Actions → Build → Run workflow) on `dev`. Check the artifacts: 24 wheels
+   (Actions → Build → Run workflow) on `dev`. Check the artifacts: 20 wheels
    (cp311–cp314 × Linux x86_64/aarch64, macOS x86_64/arm64, Windows
-   AMD64/x86) and one sdist, with all wheel tests green. Nothing is uploaded.
+   AMD64; 24 up to 0.4.2, with Windows x86) and one sdist, with all wheel tests green. Nothing is uploaded.
+   Windows compiles CORE-MATH with the Clang of the runner's Visual Studio
+   (`notes/core-math.md`); without it, the build stops with an error.
 8. **[jef, host] `dev` → `main` PR.** Merging it redeploys the docs
    (jefwagner.github.io/flint); check that the site updated.
 9. **[jef, host] Tag** the merge commit on `main` and push the tag:
@@ -49,7 +51,7 @@ redoing.
     publishing (approve it if the `pypi` environment needs a reviewer).
     Note any warnings from the runs in the release's note.
 11. **[agent] Check the release from PyPI**, in fresh venvs in a tmpdir
-    outside the repo. First, what PyPI serves (24 wheels and the sdist,
+    outside the repo. First, what PyPI serves (20 wheels and the sdist,
     `requires_python`, `requires_dist`):
     ```sh
     curl -s https://pypi.org/pypi/numpy-flint/<version>/json | python -c \
