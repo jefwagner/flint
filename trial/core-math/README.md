@@ -48,19 +48,22 @@ PC, clang 16.0.5. Times are nanoseconds per flint.
 - **glibc's `sin`** was off by up to 3800 ULP for huge arguments (above
   about 1e37 here) next to a multiple of pi. flint allows for 2.
 
-**The Python package, in numpy arrays**, on Linux with Python 3.12:
+**The Python package, in numpy arrays**, with Python 3.12:
 
-| | System | CORE-MATH, FMA | CORE-MATH, no FMA |
-|---|---|---|---|
-| `sin` | 83 | 173 (2.1x) | 363 (4.4x) |
-| `cos` | 82 | 167 (2.0x) | 360 (4.4x) |
-| `cbrt` | 76 | 73 (0.96x) | 86 (1.1x) |
-| `x**y` | 108 | 143 (1.3x) | 359 (3.3x) |
-| `sin` of one flint | 117 | 187 (1.6x) | 335 (2.9x) |
+| | Linux | FMA | no FMA | Windows | FMA | no FMA |
+|---|---|---|---|---|---|---|
+| `sin` | 83 | 173 (2.1x) | 363 (4.4x) | 98 | 194 (2.0x) | 695 (7.1x) |
+| `cos` | 82 | 167 (2.0x) | 360 (4.4x) | 101 | 185 (1.8x) | 684 (6.8x) |
+| `cbrt` | 76 | 73 (0.96x) | 86 (1.1x) | 172 | 97 (0.6x) | 120 (0.7x) |
+| `x**y` | 108 | 143 (1.3x) | 359 (3.3x) | 184 | 165 (0.9x) | 780 (4.2x) |
+| `sin` of one flint | 117 | 187 (1.6x) | 335 (2.9x) | 162 | 219 (1.4x) | 719 (4.5x) |
 
-The full test suite passes on Python 3.11 to 3.14 (797 tests), and from the
-sdist on 3.12. **Windows: not run yet**, and neither has the clang-cl part of
-`setup.py`.
+The full test suite passes on Linux with Python 3.11 to 3.14 (797 tests) and
+from the sdist on 3.12, and on Windows with 3.12. With the system's library,
+792 pass and the 5 for CORE-MATH are skipped, on both.
+
+**Conclusion: it works.** With FMA it stays within the limit on both, and on
+Windows `**` and `cbrt` get faster.
 
 ## How it's in the package
 
@@ -94,6 +97,9 @@ flint's own.
 Still to solve: `pow`, `sin` and `cos` print a message and call `exit(1)` if
 their last fallback fails, which would kill Python. And the macOS wheels
 haven't been tried.
+
+The Windows build warns about `printf` formats in `print_dint` and
+`print_qint`. They are for debugging and nothing calls them: remove them.
 
 `core_math_cases.txt` is made by `gen_cases.py`, which needs mpmath and a CORE-MATH
 checkout.
