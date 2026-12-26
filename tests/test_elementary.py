@@ -316,13 +316,58 @@ def test_negative_base_needs_an_exact_integer(n):
         assert math.isnan(r.a) and math.isnan(r.b) and math.isnan(r.v)
 
 
-@pytest.mark.xfail(strict=True, reason="atan2(+0, x < 0) is +pi, where the "
-                                       "code expects the branch near -pi")
+@pytest.mark.parametrize("zero", [0.0, -0.0])
 @pytest.mark.parametrize("x, angle", [
     (make(-2, -1), math.atan2(-0.5, -1.5)),
     (make(-1, 1), math.atan2(-0.5, 0.5)),
     (make(0, 1), math.atan2(-0.5, 0.5)),
 ], ids=["x < 0", "x spans 0", "x from 0"])
-def test_atan2_y_up_to_zero(x, angle):
-    r = make(-1, 0).arctan2(x)
+def test_atan2_y_up_to_zero(x, angle, zero):
+    r = make(-1, zero).arctan2(x)
     assert r.a <= angle <= r.b
+    assert down2(-math.pi) <= r.a
+    assert r.b <= up2(0)
+
+
+def contains_angle(r, angle):
+    return any(r.a - 1e-12 <= angle + 2 * k * math.pi <= r.b + 1e-12
+               for k in (-1, 0, 1))
+
+
+def test_atan2_random_boxes():
+    """Sides at zero, of either sign, are where the branches meet"""
+    rng = random.Random(9)
+
+    def side():
+        a, b = sorted(rng.uniform(-1, 1) for _ in range(2))
+        zero = rng.choice([0.0, -0.0])
+        return rng.choice([(a, b), (a, b), (-abs(a), zero), (zero, abs(a)),
+                           (a, a), (zero, zero)])
+
+    for _ in range(3 * SAMPLES):
+        y, x = side(), side()
+        r = make(*y).arctan2(make(*x))
+        assert r.a <= r.b, (y, x)
+        assert r.b - r.a <= 2 * math.pi + 1e-14, (y, x)
+        ys = [*y, *(rng.uniform(*y) for _ in range(4))]
+        xs = [*x, *(rng.uniform(*x) for _ in range(4))]
+        ys += [0.0] if y[0] <= 0 <= y[1] else []
+        xs += [0.0] if x[0] <= 0 <= x[1] else []
+        for q in ys:
+            for p in xs:
+                assert contains_angle(r, math.atan2(q, p)), (y, x, q, p)
+
+
+def test_atan2_of_exact_zeros():
+    for y, x in [(0.0, 1.0), (0.0, -1.0), (-0.0, -1.0), (0.0, 0.0),
+                 (-0.0, 0.0)]:
+        r = make(y, y).arctan2(make(x, x))
+        assert r.a <= math.atan2(y, x) <= r.b
+        assert r.b - r.a < 1e-14
+
+
+def test_atan2_nan():
+    nan = make(math.nan, math.nan, math.nan)
+    for y, x in [(nan, flint(1)), (flint(1), nan)]:
+        r = y.arctan2(x)
+        assert math.isnan(r.a) and math.isnan(r.b) and math.isnan(r.v)

@@ -982,59 +982,64 @@ static inline flint flint_acos(flint f) {
 
 FLINT_MONOTONIC(atan)
 
+/**
+ * The angles of a box in the upper half plane, from y = ya >= 0 to yb and x = xa to xb,
+ * not rounded outward. They go from 0 to pi, so the smallest one is at the right and the
+ * largest one at the left. C defines the angle of the origin as 0, and it is included if
+ * the origin is in the box. Zeros must be +0.0.
+ */
+static inline flint flint_atan2_upper(double ya, double yb, double xa, double xb) {
+    flint _f;
+    int origin = (ya == 0 && xa <= 0 && xb >= 0);
+    _f.a = origin ? 0.0 : atan2(xb > 0 ? ya : yb, xb);
+    _f.b = atan2(xa < 0 ? ya : yb, xa);
+    _f.v = 0.0;
+    return _f;
+}
+
+/**
+ * The angles modulo 2 pi: an interval that crosses the branch cut, along the negative x
+ * axis, goes on past pi or -pi to stay in one piece.
+ */
 static inline flint flint_atan2(flint fy, flint fx) {
     flint _f;
-    if (fy.a > 0) {
-        // monotonic dec in fx
-        if (fx.a > 0 ) {
-            // monotonic inc in fy
-            _f.a = atan2(fy.a, fx.b);
-            _f.b = atan2(fy.b, fx.a);
-        } else if (fx.b > 0) {
-            // along positive y axis
-            _f.a = atan2(fy.a, fx.b);
-            _f.b = atan2(fy.a, fx.a);
-        } else {
-            // monotonic dec in fy
-            _f.a = atan2(fy.b, fx.b);
-            _f.b = atan2(fy.a, fx.a);
-        }
-    } else if (fy.b > 0) {
-        // along x axis
-        if (fx.a > 0 ) {
-            // along positive x axis
-            _f.a = atan2(fy.a, fx.a);
-            _f.b = atan2(fy.b, fx.a);
-        } else if (fx.b > 0) {
-            // has the branch point
-            _f.a = -FLINT_PI.a;
-            _f.b = FLINT_PI.a;
-        } else {
-            // has the branch line
-            _f.a = atan2(fy.b, fx.b); // always between pi/2 and pi
-            _f.b = atan2(fy.a, fx.b); // always between -pi and -pi/2
-            if (fy.v > 0) {
-                // on positive branch
-                _f.b += FLINT_2PI.a; // move to positive branch
-            } else {
-                // on negative branch
-                _f.a -= FLINT_2PI.a; // move to negative branch
-            }
-        }
+    // Adding 0.0 turns -0.0 into 0.0, so that a bound at zero doesn't pick the branch
+    double ya = fy.a + 0.0;
+    double yb = fy.b + 0.0;
+    double xa = fx.a + 0.0;
+    double xb = fx.b + 0.0;
+    if (isnan(ya) || isnan(yb) || isnan(fy.v) ||
+        isnan(xa) || isnan(xb) || isnan(fx.v)) {
+        double nan = NAN;
+        _f.a = nan; _f.b = nan; _f.v = nan;
+        return _f;
+    }
+    if (yb < 0 || (yb == 0 && (ya < 0 || signbit(fy.b)))) {
+        // lower half plane, up to and including the x axis: mirror the upper one
+        flint up = flint_atan2_upper(-yb + 0.0, -ya + 0.0, xa, xb);
+        _f.a = -up.b;
+        _f.b = -up.a;
+    } else if (ya >= 0) {
+        // upper half plane, down to and including the x axis
+        _f = flint_atan2_upper(ya, yb, xa, xb);
+    } else if (xa > 0) {
+        // along positive x axis
+        _f.a = atan2(ya, xa);
+        _f.b = atan2(yb, xa);
+    } else if (xb >= 0) {
+        // around the origin
+        _f.a = -FLINT_PI.a;
+        _f.b = FLINT_PI.a;
     } else {
-        // monotonic inc in fx
-        if (fx.a > 0) {
-            // monotonic inc in fy
-            _f.a = atan2(fy.a, fx.a);
-            _f.b = atan2(fy.b, fx.b);
-        } else if (fx.b > 0) {
-            // along negative y axis
-            _f.a = atan2(fy.b, fx.a);
-            _f.b = atan2(fy.b, fx.b);
+        // has the branch line
+        _f.a = atan2(yb, xb); // always between pi/2 and pi
+        _f.b = atan2(ya, xb); // always between -pi and -pi/2
+        if (fy.v > 0) {
+            // on positive branch
+            _f.b += FLINT_2PI.a; // move to positive branch
         } else {
-            // monotonic dec in fy
-            _f.a = atan2(fy.b, fx.a);
-            _f.b = atan2(fy.a, fx.b);
+            // on negative branch
+            _f.a -= FLINT_2PI.a; // move to negative branch
         }
     }
     _f.a = nextafter(nextafter(_f.a, -INFINITY), -INFINITY);
