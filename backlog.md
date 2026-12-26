@@ -40,8 +40,12 @@
   2026-12-26; left out of 0.4.1 by jef).
 - The C math library's error can exceed the 2 ULP (1 for logarithms) that
   flint allows: here for `cbrt`, `log10`, `erfc` and `tanh`, elsewhere for
-  others (`pow` 91 ULP on Windows). Needs a decision on wider margins or a
-  correctly rounded library.
+  others (`pow` 91 ULP on Windows). A trial of the correctly rounded
+  CORE-MATH library for `pow`, `sin`, `cos` and `cbrt` works on Linux and
+  Windows, at up to twice the time on CPUs with FMA (branch
+  `agent/core-math-trial`, its `trial/core-math/README.md`). Open: the other
+  21 functions, macOS, the 32-bit Windows wheels, a current CORE-MATH, and
+  its `exit(1)` calls.
 - `**` with integers in arrays: `np.array([flint(-2)])**3` is NaN, because
   numpy's integer to flint cast widens (`tests/test_flint.py`'s
   `test_array` expects that), and `**2` raises TypeError on numpy 2.5.5,

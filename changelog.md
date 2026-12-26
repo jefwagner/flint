@@ -1,9 +1,10 @@
 # changelog
 
-## Unreleased
+## 0.4.2 (2026-12-27)
 
-Bug fixes. **C projects that include `flint.h` must be rebuilt** to get the
-fixes to `sin`, `cos`, `tan`, `power` and `atan2`, which are in that header.
+Bug fixes. **C projects that include `flint.h` must be rebuilt against
+0.4.2** to get the fixes to `sin`, `cos`, `tan`, `power` and `atan2`, which
+are in that header.
 
 - `sin` finds a minimum that follows a maximum: `sin` of the interval from
   0 to 5 left out -1. This went wrong for many intervals wider than pi.
@@ -20,6 +21,16 @@ fixes to `sin`, `cos`, `tan`, `power` and `atan2`, which are in that header.
 - `flint(-2)**2` is 4, not NaN: `**` takes integers as exact, on either
   side. `flint(-2)**2.0`, and integers with arrays, are still NaN.
 - Results of `**` with a plain integer can be narrower than before.
+- Building from source needs setuptools 77.0.3 or newer, which pip installs
+  by itself. The old license setting would stop working with newer versions
+  of setuptools, after 2027-02-18.
+
+**Known limits**
+
+- Only `+`, `-`, `*`, `/`, `sqrt` and `abs` are guaranteed to contain the
+  exact result. The other functions no longer miss an extremum or a pole,
+  but rely on the system's math library, whose error can exceed what flint
+  allows for.
 
 ## 2026-12-26
 

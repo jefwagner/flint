@@ -28,9 +28,10 @@ up to 2026-12-26 is in this repo's git log.
 it fixes division, `*=`, `/=` and the conversion of Python operands. Next:
 monthly maintenance (`notes/maintenance.md`); the first pass takes Python
 3.15, then the cibuildwheel `pp*` selector and the workflows' Node 20
-actions. The logic bugs in the elementary functions are fixed but not
-released; their accuracy still needs a decision
-(`notes/elementary-functions.md`, `backlog.md`).
+actions. **0.4.2 is prepared**: it fixes the logic bugs in the elementary
+functions (`notes/elementary-functions.md`). Their accuracy is next: a trial
+with the CORE-MATH library works on Linux and Windows
+(`agent/core-math-trial`, `backlog.md`).
 
 ## System layout
 
