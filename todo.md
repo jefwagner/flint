@@ -19,7 +19,7 @@ Branch `agent/2026-12-26-release-0.4.1` from `dev`. Never commit
   - Fixed-seed containment tests against `Fraction` for `+ - * /`, plain
     and in-place, with random floats and exact 53-bit integers.
   - Plain `/` by a divisor without zero is bit-identical to 0.4.0.
-- [ ] 3. Convert Python operands correctly, so that huge ints and
+- [x] 3. Convert Python operands correctly, so that huge ints and
       non-numbers behave as they do for floats.
   - `flint(2**70)` works; `flint(10**400)` and `flint(-10**400)` raise
     OverflowError.

@@ -52,6 +52,49 @@ PyMemberDef pyflint_members[] = {
         return NULL; \
     }
 
+/// @brief Convert a Python number to a flint
+/// Flints are copied, everything else goes through its float value. Strings
+/// and bytes are not numbers, although Python's float() would parse them.
+/// @param ob The python object to convert
+/// @param f A pointer to the flint to set, only written on success
+/// @return 1 if converted, 0 if ob is not a number (no exception is set), and
+///         -1 on an error (the exception is set, for example an OverflowError
+///         for an int too big for a float)
+static int pyflint_from_number(PyObject* ob, flint* f) {
+    if (PyFlint_Check(ob)) {
+        *f = ((PyFlint*) ob)->obval;
+        return 1;
+    }
+    if (!PyNumber_Check(ob) || PyUnicode_Check(ob) || PyBytes_Check(ob)) {
+        return 0;
+    }
+    PyObject* D = PyNumber_Float(ob);
+    if (D == NULL) {
+        // A TypeError means there is no float value (complex numbers, arrays)
+        if (PyErr_ExceptionMatches(PyExc_TypeError)) {
+            PyErr_Clear();
+            return 0;
+        }
+        return -1;
+    }
+    *f = double_to_flint(PyFloat_AS_DOUBLE(D));
+    Py_DECREF(D);
+    return 1;
+}
+
+/// @brief Convert the operand of an operator to a flint
+/// The same as pyflint_from_number, except that an array with dimensions is
+/// not a number, even with a single element: numpy handles the operation.
+/// @param ob The python object to convert
+/// @param f A pointer to the flint to set, only written on success
+/// @return 1 if converted, 0 if not a number, -1 on an error
+static int pyflint_from_operand(PyObject* ob, flint* f) {
+    if (PyArray_Check(ob) && PyArray_NDIM((PyArrayObject*) ob) > 0) {
+        return 0;
+    }
+    return pyflint_from_number(ob, f);
+}
+
 /// @brief A macro that defines function of one variable that returns a bool
 /// @param name the name of the function in the c and pyflint implementation
 /// @return Returns the result of pure c flint_{name} function
@@ -88,34 +131,17 @@ static PyObject* pyflint_##name##_meth(PyObject* self, \
 static PyObject* pyflint_##name(PyObject* a, PyObject* b) { \
     flint fa = {0.0, 0.0, 0.0}; \
     flint fb = {0.0, 0.0, 0.0}; \
-    double d = 0.0; \
-    PyObject* D = {0}; \
-    if (PyFlint_Check(a)) { \
-        fa = ((PyFlint*)a)->obval;\
-        if (PyFlint_Check(b)) {\
-            fb = ((PyFlint*)b)->obval;\
-            return PyFlint_FromFlint(flint_##name(fa,fb)); \
-        } else { \
-            D = PyNumber_Float(b); \
-            if (D) { \
-                d = PyFloat_AsDouble(D); \
-                fb = double_to_flint(d); \
-                return PyFlint_FromFlint(flint_##name(fa, fb)); \
-            } \
-        } \
-    } else { \
-        D = PyNumber_Float(a); \
-        if (D) { \
-            fb = ((PyFlint*)b)->obval; \
-            d = PyFloat_AsDouble(D); \
-            fa = double_to_flint(d); \
-            return PyFlint_FromFlint(flint_##name(fa, fb)); \
-        } \
+    int ok = pyflint_from_operand(a, &fa); \
+    if (ok == 1) { \
+        ok = pyflint_from_operand(b, &fb); \
     } \
-    PyErr_SetString(PyExc_TypeError, \
-        "Binary operations for functions with PyFlint must be with numeric type"); \
-    Py_INCREF(Py_NotImplemented); \
-    return Py_NotImplemented; \
+    if (ok < 0) { \
+        return NULL; \
+    } \
+    if (ok == 0) { \
+        Py_RETURN_NOTIMPLEMENTED; \
+    } \
+    return PyFlint_FromFlint(flint_##name(fa, fb)); \
 }
 
 /// @brief A macro that makes a operator or function a method acting on self
@@ -123,17 +149,18 @@ static PyObject* pyflint_##name(PyObject* a, PyObject* b) { \
 /// @return The result of the Python/C pyflint_{name} function
 #define BINARY_TO_SELF_METHOD(name) \
 static PyObject* pyflint_##name##_meth(PyObject* self, PyObject* args) { \
-    Py_ssize_t size = PyTuple_Size(args); \
-    PyObject* O = {0}; \
-    if (size == 1) { \
-        if (PyArg_ParseTuple(args, "O", &O)) { \
-            return pyflint_##name(self, O); \
-        } \
+    PyObject* O = NULL; \
+    if (!PyArg_ParseTuple(args, "O", &O)) { \
+        return NULL; \
     } \
-    PyErr_SetString(PyExc_TypeError, \
-        "Binary operations for functions with PyFlint must be with numeric type"); \
-    Py_INCREF(Py_NotImplemented); \
-    return Py_NotImplemented; \
+    PyObject* result = pyflint_##name(self, O); \
+    if (result == Py_NotImplemented) { \
+        Py_DECREF(result); \
+        PyErr_SetString(PyExc_TypeError, \
+            "The argument must be a flint or numeric type"); \
+        return NULL; \
+    } \
+    return result; \
 }
 
 /// @brief A macro that defines an inplace operator
@@ -141,32 +168,20 @@ static PyObject* pyflint_##name##_meth(PyObject* self, PyObject* args) { \
 /// @return The `a` PyFlint object c func flint_inplace_{name} acting on `obval`
 #define BINARY_FLINT_INPLACE(name) \
 static PyObject* pyflint_inplace_##name(PyObject* a, PyObject* b) { \
-    flint* fptr = NULL; \
     flint fb = {0.0, 0.0, 0.0}; \
-    double d = 0.0; \
-    PyObject* D = {0}; \
-    if (PyFlint_Check(a)) { \
-        fptr = &(((PyFlint*) a)->obval); \
-        if (PyFlint_Check(b)) { \
-            fb = ((PyFlint*) b)->obval; \
-            flint_inplace_##name(fptr, fb); \
-            Py_INCREF(a); \
-            return a; \
-        } else { \
-            D = PyNumber_Float(b); \
-            if (D) { \
-                d = PyFloat_AsDouble(D); \
-                fb = double_to_flint(d); \
-                flint_inplace_##name(fptr, fb); \
-                Py_INCREF(a); \
-                return a; \
-            } \
-        } \
+    if (!PyFlint_Check(a)) { \
+        Py_RETURN_NOTIMPLEMENTED; \
     } \
-    PyErr_SetString(PyExc_TypeError, \
-        "+=,-=,*=,/= inplace operations with PyFlint must be with numeric type"); \
-    Py_INCREF(Py_NotImplemented); \
-    return Py_NotImplemented; \
+    int ok = pyflint_from_operand(b, &fb); \
+    if (ok < 0) { \
+        return NULL; \
+    } \
+    if (ok == 0) { \
+        Py_RETURN_NOTIMPLEMENTED; \
+    } \
+    flint_inplace_##name(&(((PyFlint*) a)->obval), fb); \
+    Py_INCREF(a); \
+    return a; \
 }
 
 /// @brief A macro that wraps a binary function into a tertiary function
@@ -216,6 +231,7 @@ static int pyflint_init(PyObject* self, PyObject* args, PyObject* kwargs) {
     flint* fp = &(((PyFlint*) self)->obval);
     double d;
     long long n;
+    int overflow;
 
     if (kwargs && PyDict_Size(kwargs)) {
         PyErr_SetString(PyExc_TypeError,
@@ -227,8 +243,18 @@ static int pyflint_init(PyObject* self, PyObject* args, PyObject* kwargs) {
         if (PyArg_ParseTuple(args, "O", &O)) {
             // One argument of an integer type (standard constructor) 
             if (PyLong_Check(O)) {
-                n = PyLong_AsLongLong(O);
-                *fp = int_to_flint(n);
+                n = PyLong_AsLongLongAndOverflow(O, &overflow);
+                if (!overflow) {
+                    *fp = int_to_flint(n);
+                    return 0;
+                }
+                // Too big for a long long: round to a double, or raise an
+                // OverflowError if it is too big for that as well
+                d = PyLong_AsDouble(O);
+                if (d == -1.0 && PyErr_Occurred()) {
+                    return -1;
+                }
+                *fp = double_to_flint(d);
                 return 0;
             }
             // One argument of a floating type (standard constructor)
@@ -338,20 +364,18 @@ static PyObject* pyflint_richcomp(PyObject* a, PyObject* b, int op) {
     PyFlint_CheckedGetFlint(f, a);
     // Comparisons can happen for all other numerical values
     flint fo = {0.0, 0.0, 0.0};
-    double d = 0.0;
-    PyObject* D = {0};
-    if (PyFlint_Check(b)) { // check if its a flint already
-        fo = ((PyFlint*) b)->obval;
-    } else { // otherwise try to cast into a float then a flint
-        D = PyNumber_Float(b);
-        if (!D) {
-            PyErr_SetString(PyExc_TypeError, 
-                "Comparison with PyFlint must be with numeric type");
-            Py_INCREF(Py_NotImplemented);
-            return Py_NotImplemented;
+    int ok = pyflint_from_operand(b, &fo);
+    if (ok < 0) {
+        // A number too big for a float is not equal to any flint, as for floats
+        if ((op == Py_EQ || op == Py_NE) &&
+            PyErr_ExceptionMatches(PyExc_OverflowError)) {
+            PyErr_Clear();
+            return PyBool_FromLong(op == Py_NE);
         }
-        d = PyFloat_AsDouble(D);
-        fo = double_to_flint(d);
+        return NULL;
+    }
+    if (ok == 0) {
+        Py_RETURN_NOTIMPLEMENTED;
     }
     switch (op) {
         case Py_EQ : {
@@ -373,10 +397,7 @@ static PyObject* pyflint_richcomp(PyObject* a, PyObject* b, int op) {
             return PyBool_FromLong(flint_ge(f, fo));
         }
         default:
-            PyErr_SetString(PyExc_TypeError, 
-                "Supported comparison operators are ==, !=, <, <=, >, >=");
-            Py_INCREF(Py_NotImplemented);
-            return Py_NotImplemented;
+            Py_RETURN_NOTIMPLEMENTED;
     }
 }
 
@@ -730,7 +751,8 @@ static PyObject* pyflint_get_interval(PyObject* self,
 /// interval AND tracked value `f.interval = (a,b,v)`
 static int pyflint_set_interval(PyObject* self, PyObject* value, 
                                 void* NPY_UNUSED(closure)) {
-    flint* f = &(((PyFlint*) self)->obval);
+    flint item = {0.0, 0.0, 0.0};
+    double abv[3];
     PyObject *ob;
     // Confirm it's not empty
     if (value == NULL) {
@@ -738,37 +760,36 @@ static int pyflint_set_interval(PyObject* self, PyObject* value,
         return -1;
     }
     // Confirm its a sequence of length 2 or 3
-    if (!PySequence_Check(value) && 
-        !(PySequence_Size(value) == 2) && 
-        !(PySequence_Size(value) == 3)) {
+    Py_ssize_t size = PySequence_Check(value) ? PySequence_Size(value) : 0;
+    if (size < 0) {
+        return -1;
+    }
+    if (size != 2 && size != 3) {
         PyErr_SetString(PyExc_ValueError, "The interval must be a sequence of length 2 or 3");
         return -1;
     }
-    // Get the first element - that's our a value
-    ob = PyNumber_Float(PySequence_GetItem(value, 0));
-    if (ob == NULL) {
-        PyErr_SetString(PyExc_ValueError, "Values must be numeric types");
-    }
-    f->a = PyFloat_AsDouble(ob);
-    Py_DECREF(ob);
-    // Get the second element - that's are b value
-    ob = PyNumber_Float(PySequence_GetItem(value, 1));
-    if (ob == NULL) {
-        PyErr_SetString(PyExc_ValueError, "Values must be numeric types");
-    }
-    f->b = PyFloat_AsDouble(ob);
-    Py_DECREF(ob);
-    // Calculate or get the v value
-    if (PySequence_Size(value) == 2) {
-        f->v = 0.5*(f->a+f->b);
-    } else {
-        ob = PyNumber_Float(PySequence_GetItem(value, 2));
+    // Get the elements: a, b, and v if it's given
+    for (Py_ssize_t i=0; i<size; i++) {
+        ob = PySequence_GetItem(value, i);
         if (ob == NULL) {
-            PyErr_SetString(PyExc_ValueError, "Values must be numeric types");
+            return -1;
         }
-        f->v = PyFloat_AsDouble(ob);
+        int ok = pyflint_from_number(ob, &item);
         Py_DECREF(ob);
+        if (ok < 0) {
+            return -1;
+        }
+        if (ok == 0) {
+            PyErr_SetString(PyExc_ValueError, "Values must be numeric types");
+            return -1;
+        }
+        abv[i] = item.v;
     }
+    if (size == 2) {
+        abv[2] = 0.5*(abv[0]+abv[1]);
+    }
+    // Only change the flint once every element is known to be good
+    ((PyFlint*) self)->obval = (flint) {abv[0], abv[1], abv[2]};
     return 0;
 }
 
@@ -841,18 +862,13 @@ static PyObject* npyflint_getitem(void* data, void* arr) {
 /// @return 0 on success -1 on failure
 static int npyflint_setitem(PyObject* item, void* data, void* arr) {
     flint f = {0.0, 0.0, 0.0};
-    PyObject* D = {0};
-    if (PyFlint_Check(item)) {
-        f = ((PyFlint*) item)->obval;
-    } else {
-        D = PyNumber_Float(item);
-        if (D == NULL) {
-            PyErr_SetString(PyExc_TypeError,
-                "expected flint or numeric type.");
-            return -1;
-        }
-        f = double_to_flint(PyFloat_AsDouble(D));
-        Py_DECREF(D);
+    int ok = pyflint_from_number(item, &f);
+    if (ok < 0) {
+        return -1;
+    }
+    if (ok == 0) {
+        PyErr_SetString(PyExc_TypeError, "expected flint or numeric type.");
+        return -1;
     }
     memcpy(data, &f, sizeof(flint));
     return 0;

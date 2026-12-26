@@ -37,6 +37,10 @@
 - In-place operators change the flint object itself, so after `b = a;
   a += 1`, `b` changes too. Flints are hashable, so this can also break
   dict and set keys. Python's numbers rebind instead (found 2026-12-26).
+- Complex numbers lose their imaginary part: `flint(1) ==
+  np.complex128(1+5j)` is True, with only numpy's ComplexWarning, because
+  `np.complex128` has a `__float__`. A Python `1+5j` is rejected (found
+  2026-12-26; left out of 0.4.1 by jef).
 
 ## Closed
 
