@@ -26,9 +26,10 @@ up to 2026-12-26 is in this repo's git log.
 (≥ 2.0) and Python 3.11–3.14 (`notes/numpy2-port.md`,
 `notes/casts-byteswap-pickle.md`). **0.4.2 was released on 2026-12-26**
 (PyPI: 24 wheels for cp311–cp314 and an sdist; `notes/release-0.4.2.md`):
-it fixes the logic bugs in `sin`, `cos`, `tan`, `**` and `arctan2`. **Next is
-releasing 0.5.0**, which extends the guarantee to every math function with
-CORE-MATH, after a check on Windows and macOS (`backlog.md`). After that,
+it fixes the logic bugs in `sin`, `cos`, `tan`, `**` and `arctan2`. **0.5.0
+is ready to release** (`notes/release.md`, from step 7): it extends the
+guarantee to every math function with CORE-MATH, and passes its tests on
+Linux, Windows and macOS (`notes/core-math.md`). After that,
 monthly maintenance (`notes/maintenance.md`): Python 3.15, then the
 cibuildwheel `pp*` selector and the workflows' Node 20 actions.
 

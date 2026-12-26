@@ -74,6 +74,11 @@ without it, slower is allowed.
 
 The wheel grows from 0.18 to 1.1 MB (Linux, x86-64).
 
+On jef's Windows PC (Python 3.12, Clang 16; PR #35 has the full table), FMA
+takes 0.19 to 1.38 times the system's time, `cos` being the slowest. Without
+FMA, five functions take more than 4 times: `tan` 5.34, `log10` 5.15, `cos`
+4.66, `log` 4.14 and `x**y` 4.09. jef accepted that.
+
 To measure this elsewhere, and run the tests with both libraries:
 
 ```sh
@@ -86,7 +91,7 @@ powershell -ExecutionPolicy Bypass -File vendor\core-math\tools\run_package.ps1
 
 ## Checks
 
-2026-12-26, on x86-64 Linux.
+2026-12-26, on x86-64 Linux unless it says otherwise.
 
 - **Test suite, 863 passed, no warnings:** wheels built from the sdist on
   Python 3.11 (numpy 2.4.6), 3.13 and 3.14 (2.5.5), and on 3.12 with numpy
@@ -100,14 +105,12 @@ powershell -ExecutionPolicy Bypass -File vendor\core-math\tools\run_package.ps1
   was a scratch script, with the functions of `gen_cases.py`.
 - **The tests notice the difference:** with the system's library they find
   wrongly rounded results in all 23 functions, and missed exact values in 2.
-- **Compiles without errors,** but not run: Clang 16 for Windows (with
-  MinGW's headers, not Microsoft's), and Clang 22 for ARM Linux and Intel
-  Macs.
+- **Windows,** on jef's PC, with clang-cl and Microsoft's headers: 862
+  passed, 1 skipped; 792 passed, 71 skipped with the system's library.
+- **Build workflow,** run 52011177577 on `b0f3c7e`: all 20 wheels pass their
+  tests, on x86-64 and ARM Linux, Intel and ARM macOS, and Windows. The wheel
+  tests compare checksums of 20,000 results per function, so all platforms
+  give the same bits.
 
-**Not checked yet:** clang-cl with Microsoft's headers for the 19 functions
-that weren't in the trial, and running on ARM or a Mac. `run_package.ps1`
-and the Build workflow do that. The wheel tests compare checksums of 20,000
-results per function, so a platform that differs is noticed.
-
-ARM Linux wheels are compiled under emulation, and there is much more to
-compile now, so the Build workflow will take longer.
+ARM Linux wheels are compiled and tested under emulation, and there is much
+more to compile now: the workflow took 25 minutes, up from 12 to 16.

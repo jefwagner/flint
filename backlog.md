@@ -1,9 +1,7 @@
 # backlog
 
-- **Release 0.5.0** (`notes/release.md`), once the CORE-MATH branch
-  `agent/2026-12-26-core-math` is merged. First run its Windows check and
-  the Build workflow (`notes/core-math.md`): it hasn't been compiled by
-  clang-cl or on a Mac. Then the items below.
+- **Release 0.5.0**: the version and changelog are done; continue at step 7
+  of `notes/release.md`.
 - Update CORE-MATH now and then, with `vendor/core-math/tools/vendor.py`.
   The copy comes from an unofficial mirror, because the official server was
   down: compare it with the official one when that is back.
